@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pippa and the Sunken Observatory</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="frame">
+  <canvas id="game" width="960" height="540" aria-label="Pippa and the Sunken Observatory, a point-and-click adventure"></canvas>
+
+  <div id="topbar">
+    <div id="objective"><span id="objLabel">Objective</span><span id="objText"></span></div>
+    <div id="topButtons">
+      <button id="btnJournal" title="Journal (J)">Journal</button>
+      <button id="btnHint" title="Hint (H)">Hint</button>
+      <button id="btnMute" title="Sound on/off">Sound: on</button>
+      <button id="btnMenu" title="Menu (Esc)">Menu</button>
+    </div>
+  </div>
+
+  <div id="hoverLabel" hidden></div>
+
+  <section id="dialogue" hidden>
+    <div id="speaker"></div>
+    <p id="dialogueText"></p>
+    <div id="choices"></div>
+    <div id="dialogueHint">click / Space to continue</div>
+  </section>
+
+  <div id="verbMenu" hidden></div>
+
+  <section id="puzzle" hidden>
+    <h2>The Heron</h2>
+    <p id="puzzleText">Touch the brass stars in the order the clockmaker wrote: beak first, and the eye watches last.</p>
+    <div id="starField"></div>
+    <div id="puzzleProgress"></div>
+    <button id="puzzleClose">Step back</button>
+  </section>
+
+  <section id="panel" hidden>
+    <h2 id="panelTitle"></h2>
+    <div id="panelBody"></div>
+    <div id="panelButtons"></div>
+  </section>
+
+  <section id="title" hidden>
+    <div id="titleCard">
+      <div id="titleKicker">A point-and-click adventure in one stormy evening</div>
+      <h1>Pippa and the<br>Sunken Observatory</h1>
+      <p>The harbour light is dark, the storm is coming in sideways, and Grandpa is still out past the reef.
+         One young inventor, one hungry cat, and a lens locked under the stars.</p>
+      <div id="titleButtons">
+        <button id="btnBegin" class="big">Click to begin</button>
+        <button id="btnContinue" class="big ghost" hidden>Continue</button>
+      </div>
+      <div id="titleHelp">Click to walk &amp; interact · right-click for verbs · select an item, then click where to use it · H hint · J journal</div>
+    </div>
+  </section>
+
+  <section id="ending" hidden>
+    <div id="endingCard">
+      <div id="titleKicker">The light is lit</div>
+      <h1>Grandpa is coming home</h1>
+      <p id="endingText"></p>
+      <div id="endingStats"></div>
+      <div id="titleButtons">
+        <button id="btnAgain" class="big">Play again</button>
+        <button id="btnKeepExploring" class="big ghost">Keep exploring</button>
+      </div>
+      <div id="credits">Story, art, code &amp; music generated in your browser — no files were fetched in the making of this evening.<br>
+      Thanks to Mara, Tam, Biscuit the cat, and everyone who has ever waited for a light.</div>
+    </div>
+  </section>
+
+  <footer id="inventoryBar">
+    <div id="verbs" role="group" aria-label="Verbs">
+      <button data-verb="look" title="Look at">Look</button>
+      <button data-verb="talk" title="Talk to">Talk</button>
+      <button data-verb="use" class="active" title="Use / go">Use</button>
+      <button data-verb="take" title="Take">Take</button>
+    </div>
+    <div id="inventory" aria-label="Inventory"></div>
+    <div id="selectedItem">Pippa&rsquo;s satchel</div>
+  </footer>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
