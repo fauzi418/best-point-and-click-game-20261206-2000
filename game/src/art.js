@@ -33,17 +33,140 @@ function sky(c, seed) {
   });
   c.fillStyle = 'rgba(240,150,100,0.35)';
   c.beginPath(); c.ellipse(480, 300, 520, 42, 0, 0, 7); c.fill();
+  // painterly cloud bellies catching the last light + distant gulls
+  c.fillStyle = 'rgba(255,170,120,0.16)';
+  [[120, 86, 150], [420, 62, 190], [650, 126, 130]].forEach(([x, y, w]) => {
+    c.beginPath(); c.ellipse(x, y, w / 2.4, 9, 0, 0, 7); c.fill();
+  });
+  c.strokeStyle = 'rgba(14,30,42,0.8)'; c.lineWidth = 2.6; c.lineCap = 'round';
+  [[210, 150, 13], [262, 132, 10], [700, 196, 12], [748, 178, 9]].forEach(([x, y, s]) => {
+    c.beginPath(); c.moveTo(x - s, y); c.quadraticCurveTo(x - s / 2, y - s * 0.55, x, y);
+    c.quadraticCurveTo(x + s / 2, y - s * 0.55, x + s, y); c.stroke();
+  });
 }
 function litWindow(c, x, y, w, h, warm) {
-  glow(c, x + w / 2, y + h / 2, w * 1.5, 'rgba(255,180,80,0.55)', 0.35);
-  c.fillStyle = warm || '#ffca7a'; rr(c, x, y, w, h, 3); c.fill();
-  c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
-  line(c, x + w / 2, y, x + w / 2, y + h, INK, 2.5); line(c, x, y + h / 2, x + w, y + h / 2, INK, 2.5);
+  glow(c, x + w / 2, y + h / 2, w * 1.7, 'rgba(255,180,80,0.55)', 0.38);
+  // arched frame, warm gradient glass, curtain silhouettes, sill with flowers
+  const arch = Math.min(12, w * 0.42);
+  c.fillStyle = '#1a2c38';
+  c.beginPath(); c.moveTo(x - 3, y + h + 2); c.lineTo(x - 3, y + arch);
+  c.quadraticCurveTo(x + w / 2, y - arch - 4, x + w + 3, y + arch); c.lineTo(x + w + 3, y + h + 2); c.closePath(); c.fill();
+  c.save();
+  c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + arch);
+  c.quadraticCurveTo(x + w / 2, y - arch, x + w, y + arch); c.lineTo(x + w, y + h); c.closePath(); c.clip();
+  c.fillStyle = grad(c, x, y, x, y + h, [[0, '#ffe3a8'], [0.55, warm || '#ffca7a'], [1, '#e8873a']]);
+  c.fillRect(x, y - arch, w, h + arch);
+  c.fillStyle = 'rgba(122,58,44,0.55)'; // curtains
+  c.beginPath(); c.moveTo(x, y - arch); c.quadraticCurveTo(x + w * 0.34, y + h * 0.3, x + w * 0.16, y + h * 0.62);
+  c.quadraticCurveTo(x + w * 0.05, y + h * 0.4, x, y + h); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(x + w, y - arch); c.quadraticCurveTo(x + w * 0.66, y + h * 0.3, x + w * 0.84, y + h * 0.62);
+  c.quadraticCurveTo(x + w * 0.95, y + h * 0.4, x + w, y + h); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.35)';
+  c.beginPath(); c.ellipse(x + w * 0.38, y + h * 0.3, w * 0.13, h * 0.2, -0.5, 0, 7); c.fill();
+  c.restore();
+  c.strokeStyle = INK; c.lineWidth = 2.4;
+  line(c, x + w / 2, y - arch * 0.6, x + w / 2, y + h, INK, 2.4);
+  line(c, x, y + h * 0.52, x + w, y + h * 0.52, INK, 2);
+  // sill + flower box
+  c.fillStyle = '#3a2a1e'; rr(c, x - 5, y + h + 1, w + 10, 7, 3); c.fill();
+  const fr = rng(x * 3 + y);
+  for (let i = 0; i < 5; i++) {
+    const fx = x + 4 + fr() * (w - 8);
+    circ(c, fx, y + h - 1, 3.4, '#4a7a4e');
+    circ(c, fx + 2, y + h - 5, 2.6, ['#e86a5a', '#f2b04e', '#e8a0b4'][i % 3]);
+  }
 }
+function smoke(c, x, y, t, seed) {
+  for (let i = 0; i < 5; i++) {
+    const u = ((t * 0.14 + i / 5 + (seed || 0)) % 1);
+    const sx = x + Math.sin(u * 7 + i) * 9 + u * 26, sy = y - u * 74;
+    c.fillStyle = 'rgba(220,228,235,' + (0.30 * (1 - u)) + ')';
+    c.beginPath(); c.ellipse(sx, sy, 7 + u * 17, 5 + u * 11, 0.3, 0, 7); c.fill();
+  }
+}
+function vine(c, x, y, len, seed) {
+  const r = rng(seed || 3);
+  c.strokeStyle = 'rgba(52,96,62,0.9)'; c.lineWidth = 3; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x, y);
+  c.quadraticCurveTo(x + 14, y + len * 0.4, x - 4, y + len); c.stroke();
+  for (let i = 0; i < 9; i++) {
+    const u = i / 9, lx = x + Math.sin(u * 5) * 11 + (r() - 0.5) * 8, ly = y + u * len;
+    c.fillStyle = i % 2 ? '#3f7a4e' : '#54945e';
+    c.beginPath(); c.ellipse(lx, ly, 7, 4.4, r() * 2 - 1, 0, 7); c.fill();
+    if (i % 3 === 0) circ(c, lx + 5, ly - 3, 2.6, '#e8a0b4');
+  }
+}
+function hangingLantern(c, x, y, t) {
+  const sway = Math.sin(t * 1.7 + x * 0.05) * 3;
+  line(c, x, y, x + sway, y + 16, '#141e28', 2.4);
+  glow(c, x + sway, y + 27, 34, 'rgba(255,190,90,0.85)', 0.55);
+  c.fillStyle = '#22303c'; rr(c, x + sway - 8, y + 16, 16, 22, 5); c.fill();
+  circ(c, x + sway, y + 27, 5.5, '#ffd98f'); circ(c, x + sway, y + 27, 2.8, '#fff6da');
+  poly(c, [[x + sway - 11, y + 18], [x + sway + 11, y + 18], [x + sway, y + 9]], '#141e28');
+}
+// Organic harbour house: leaning curved walls, sagging shingled roof with
+// overhang, chimney smoke, timber/stone texture — no flat boxes.
 function house(c, x, y, w, h, wall, roof) {
-  c.fillStyle = wall; c.fillRect(x, y, w, h);
-  poly(c, [[x - 12, y + 4], [x + w / 2, y - h * 0.42], [x + w + 12, y + 4]], roof);
-  c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x + w - 14, y, 14, h);
+  const lean = ((x * 7) % 9) - 4;                 // slight crooked charm
+  const base = y + h, peakX = x + w / 2 + lean * 1.6, peakY = y - h * 0.46;
+  // walls: gently bulging sides, gradient light from the left
+  c.fillStyle = grad(c, x, y, x + w, y, [[0, wall], [0.72, wall], [1, 'rgba(10,20,28,0.55)']]);
+  c.beginPath();
+  c.moveTo(x + 2, base);
+  c.quadraticCurveTo(x - 5, y + h * 0.55, x + lean, y + 6);
+  c.quadraticCurveTo(x + w / 2, y - 7, x + w - lean, y + 6);
+  c.quadraticCurveTo(x + w + 5, y + h * 0.55, x + w - 2, base);
+  c.closePath(); c.fill();
+  // plaster patches + timber beams
+  const r = rng(x + 40);
+  c.save(); c.clip();
+  for (let i = 0; i < 7; i++) {
+    c.fillStyle = 'rgba(255,225,190,' + (0.04 + r() * 0.05) + ')';
+    c.beginPath(); c.ellipse(x + r() * w, y + r() * h, 16 + r() * 30, 10 + r() * 20, r(), 0, 7); c.fill();
+  }
+  c.strokeStyle = 'rgba(16,28,36,0.35)'; c.lineWidth = 5;
+  [0.06, 0.5, 0.94].forEach(u => { c.beginPath(); c.moveTo(x + w * u + lean * (1 - u), y); c.quadraticCurveTo(x + w * u + (u < 0.5 ? -4 : 4), y + h * 0.5, x + w * u, base); c.stroke(); });
+  line(c, x, y + h * 0.52, x + w, y + h * 0.5, 'rgba(16,28,36,0.28)', 5);
+  // stone footing
+  c.fillStyle = 'rgba(20,34,44,0.5)'; c.fillRect(x - 4, base - 20, w + 8, 20);
+  c.strokeStyle = 'rgba(200,220,225,0.14)'; c.lineWidth = 2;
+  for (let sx = x + 8; sx < x + w; sx += 26) { c.beginPath(); c.arc(sx, base - 10, 11, Math.PI, 0); c.stroke(); }
+  c.restore();
+  // chimney + smoke (behind roofline)
+  const chX = x + w * (lean > 0 ? 0.24 : 0.68);
+  c.fillStyle = '#5a4038';
+  c.beginPath(); c.moveTo(chX, y - h * 0.16); c.lineTo(chX + 3, peakY + 16); c.lineTo(chX + 21, peakY + 12); c.lineTo(chX + 22, y - h * 0.1); c.closePath(); c.fill();
+  c.fillStyle = '#3d2a24'; rr(c, chX - 1, peakY + 6, 27, 9, 3); c.fill();
+  smoke(c, chX + 12, peakY + 2, performance.now() / 1000, x * 0.01);
+  // sagging roof: curved slopes, deep overhang, shingle arcs, ridge cap
+  c.fillStyle = grad(c, x, peakY, x, y + 14, [[0, roof], [1, 'rgba(8,16,24,0.65)']]);
+  c.beginPath();
+  c.moveTo(x - 20, y + 16);
+  c.quadraticCurveTo(x + w * 0.22, y - h * 0.2, peakX - 8, peakY + 4);
+  c.quadraticCurveTo(peakX, peakY - 6, peakX + 10, peakY + 4);
+  c.quadraticCurveTo(x + w * 0.8, y - h * 0.18, x + w + 20, y + 16);
+  c.quadraticCurveTo(x + w / 2, y + 2, x - 20, y + 16);
+  c.closePath(); c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(255,205,160,0.16)'; c.lineWidth = 2.4;
+  for (let row = 0; row < 4; row++) {
+    const ry = peakY + 16 + row * ((y - peakY) / 3.4);
+    for (let sx = x - 14 + (row % 2) * 13; sx < x + w + 16; sx += 27) {
+      c.beginPath(); c.arc(sx, ry, 13, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    }
+  }
+  c.fillStyle = 'rgba(255,180,110,0.13)';
+  c.beginPath(); c.ellipse(peakX - w * 0.18, peakY + 20, w * 0.34, 15, -0.5, 0, 7); c.fill();
+  c.restore();
+  line(c, peakX - 13, peakY + 3, peakX + 15, peakY + 3, 'rgba(255,215,170,0.4)', 5);
+  // dormer peeking from the roof
+  if (w > 100) {
+    const dx = x + w * 0.62, dy = y - h * 0.2;
+    c.fillStyle = wall; rr(c, dx, dy, 30, 34, 4); c.fill();
+    poly(c, [[dx - 5, dy + 3], [dx + 15, dy - 15], [dx + 35, dy + 3]], roof);
+    litWindow(c, dx + 7, dy + 8, 16, 22);
+  }
+  vine(c, x + w - 6, y + 26, Math.min(120, h * 0.55), x);
 }
 function water(c, y, t, seed, colA, colB) {
   c.fillStyle = grad(c, 0, y, 0, H, [[0, colA || '#1d4e5e'], [1, colB || '#0c2a3a']]);
@@ -99,132 +222,395 @@ function fireflies(c, t, seed, n) {
 }
 
 // ---------------- characters ----------------
+// Organic, tapered silhouettes: narrow shoulders, pinched waist, flared hems,
+// two-segment arms, oval heads with jaws — no circles-and-boxes figures.
+function limb(c, x1, y1, x2, y2, w1, w2, col) {
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  c.fillStyle = col; c.beginPath();
+  c.moveTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2);
+  c.quadraticCurveTo(x1 + dx * 0.5 + nx * (w1 + w2) / 4, y1 + dy * 0.5 + ny * (w1 + w2) / 4, x2 + nx * w2 / 2, y2 + ny * w2 / 2);
+  c.quadraticCurveTo(x2 + dx * 0.12, y2 + dy * 0.12, x2 - nx * w2 / 2, y2 - ny * w2 / 2);
+  c.quadraticCurveTo(x1 + dx * 0.5 - nx * (w1 + w2) / 4, y1 + dy * 0.5 - ny * (w1 + w2) / 4, x1 - nx * w1 / 2, y1 - ny * w1 / 2);
+  c.closePath(); c.fill();
+}
+function boot(c, x, y, col) {
+  c.fillStyle = col; c.beginPath();
+  c.moveTo(x - 6, y - 16); c.quadraticCurveTo(x - 7, y - 4, x - 6, y);
+  c.lineTo(x + 13, y); c.quadraticCurveTo(x + 19, y - 1, x + 17, y - 6);
+  c.quadraticCurveTo(x + 8, y - 9, x + 5, y - 16); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.ellipse(x + 9, y - 5, 6, 2, -0.2, 0, 7); c.fill();
+}
+function headProfile(c, x, y, skin, hairCol, opts) {
+  const o = opts || {};
+  // neck + jaw-tapered oval head, facing +x
+  c.fillStyle = skin; c.beginPath();
+  c.moveTo(x - 5, y + 12); c.lineTo(x + 4, y + 12); c.lineTo(x + 5, y + 22); c.lineTo(x - 4, y + 22); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(120,60,30,0.25)'; c.beginPath(); c.ellipse(x, y + 15, 5, 4, 0, 0, 7); c.fill();
+  const g = grad(c, x - 14, y, x + 16, y, [[0, o.shade || '#d99e72'], [0.45, skin], [1, o.light || '#f7d3ac']]);
+  c.fillStyle = g; c.beginPath();
+  c.moveTo(x - 12, y - 8);
+  c.bezierCurveTo(x - 13, y - 20, x - 4, y - 27, x + 4, y - 26);
+  c.bezierCurveTo(x + 13, y - 25, x + 16, y - 16, x + 15, y - 7);
+  c.bezierCurveTo(x + 17, y - 3, x + 15, y + 1, x + 13, y + 3);   // nose bridge bump
+  c.bezierCurveTo(x + 13, y + 9, x + 9, y + 15, x + 3, y + 17);   // chin / jaw
+  c.bezierCurveTo(x - 5, y + 18, x - 11, y + 12, x - 12, y + 2);
+  c.closePath(); c.fill();
+  // hair mass sweeping back from the forehead, wavy lower edge
+  c.fillStyle = hairCol; c.beginPath();
+  c.moveTo(x + 13, y - 14);
+  c.bezierCurveTo(x + 10, y - 26, x - 2, y - 30, x - 10, y - 25);
+  c.bezierCurveTo(x - 18, y - 20, x - 18, y - 6, x - 15, y + 4);
+  c.bezierCurveTo(x - 17, y + 14, x - 13, y + 22, x - 9, y + 26);
+  c.bezierCurveTo(x - 8, y + 14, x - 10, y + 2, x - 9, y - 8);
+  c.bezierCurveTo(x - 4, y - 16, x + 6, y - 17, x + 13, y - 14);
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,220,170,0.35)'; c.lineWidth = 1.6; c.beginPath();
+  c.moveTo(x + 8, y - 20); c.bezierCurveTo(x, y - 26, x - 9, y - 24, x - 13, y - 16); c.stroke();
+  // eye, brow, smile, cheek, ear
+  c.strokeStyle = 'rgba(60,35,20,0.8)'; c.lineWidth = 1.8; c.beginPath();
+  c.moveTo(x + 5, y - 11); c.quadraticCurveTo(x + 9, y - 13, x + 12, y - 11); c.stroke();
+  circ(c, x + 9, y - 6, 2.1, INK); circ(c, x + 9.8, y - 6.8, 0.8, '#fff');
+  c.strokeStyle = 'rgba(120,55,35,0.85)'; c.lineWidth = 1.9; c.beginPath();
+  c.arc(x + 8, y + 6, 4.6, 0.35, 1.65); c.stroke();
+  c.fillStyle = 'rgba(240,130,110,0.4)'; c.beginPath(); c.ellipse(x + 10, y + 2, 4.6, 3, 0, 0, 7); c.fill();
+  c.fillStyle = skin; c.beginPath(); c.ellipse(x - 4, y - 2, 3.2, 4.4, 0, 0, 7); c.fill();
+}
+
 export function drawPippa(c, x, feetY, t, facing, walking) {
-  const bob = walking ? Math.abs(Math.sin(t * 11)) * 5 : Math.sin(t * 2) * 1.6;
+  const bob = walking ? Math.abs(Math.sin(t * 11)) * 4.5 : Math.sin(t * 2) * 1.4;
   const y = feetY - bob;
   c.save(); c.translate(x, y); c.scale(facing, 1);
-  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, bob + 3, 30, 7, 0, 0, 7); c.fill();
-  const swing = walking ? Math.sin(t * 11) * 15 : 0;
-  // legs + boots
-  line(c, -4, -42, -6 + swing, -6, '#274b5c', 11); line(c, 6, -42, 8 - swing, -6, '#1d3d4c', 11);
-  c.fillStyle = '#b5452f';
-  rr(c, -15 + swing, -11, 21, 10, 4); c.fill(); rr(c, -1 - swing, -11, 21, 10, 4); c.fill();
-  // yellow raincoat
-  const coat = grad(c, 0, -104, 0, -34, [[0, '#f6c445'], [1, '#e09a2b']]);
+  c.fillStyle = 'rgba(0,0,0,0.38)'; c.beginPath(); c.ellipse(0, bob + 3, 27, 6.5, 0, 0, 7); c.fill();
+  const swing = walking ? Math.sin(t * 11) * 14 : 0;
+  const armSwing = walking ? Math.sin(t * 11) * 9 : Math.sin(t * 2) * 2;
+  // far arm (behind coat)
+  limb(c, -11, -98, -19 - armSwing * 0.6, -74, 12, 9, '#c47f1e');
+  limb(c, -19 - armSwing * 0.6, -74, -17 - armSwing, -54, 9, 7, '#d9962a');
+  circ(c, -16 - armSwing, -51, 4.6, '#eebd8f');
+  // legs: tapered trousers, knees bent by stride
+  limb(c, -5, -46, -7 + swing * 0.55, -24, 13, 10, '#22485e');
+  limb(c, -7 + swing * 0.55, -24, -6 + swing, -13, 10, 8, '#274b5c');
+  limb(c, 6, -46, 8 - swing * 0.55, -24, 13, 10, '#1b3a4c');
+  limb(c, 8 - swing * 0.55, -24, 8 - swing, -13, 10, 8, '#1d4256');
+  boot(c, -7 + swing, -1, '#a83e28'); boot(c, 7 - swing, -1, '#b5452f');
+  // raincoat: narrow shoulders, waist pinch, flared curved hem
+  const coat = grad(c, -24, 0, 26, 0, [[0, '#d98a24'], [0.42, '#f6c445'], [0.78, '#f9d976'], [1, '#e8a832']]);
   c.fillStyle = coat; c.beginPath();
-  c.moveTo(-17, -102); c.quadraticCurveTo(-24, -62, -21, -36); c.quadraticCurveTo(0, -29, 22, -36);
-  c.quadraticCurveTo(24, -64, 16, -102); c.quadraticCurveTo(0, -110, -17, -102); c.fill();
-  c.strokeStyle = 'rgba(120,70,10,0.55)'; c.lineWidth = 2.5; c.stroke();
-  line(c, 2, -100, 2, -38, 'rgba(120,70,10,0.6)', 2.5);
-  circ(c, 8, -88, 3, '#7a4a12'); circ(c, 8, -72, 3, '#7a4a12'); circ(c, 8, -56, 3, '#7a4a12');
-  c.fillStyle = '#d98a24'; rr(c, -19, -52, 14, 11, 3); c.fill(); // pocket
-  // satchel
-  line(c, -14, -100, 16, -58, '#6b4630', 5);
-  c.fillStyle = '#8a5a38'; rr(c, 8, -62, 24, 20, 4); c.fill(); c.fillStyle = '#6b4630'; rr(c, 8, -62, 24, 8, 4); c.fill();
-  // arms
-  const armSwing = walking ? Math.sin(t * 11) * 10 : Math.sin(t * 2) * 2;
-  line(c, 14, -96, 24 + armSwing * 0.5, -58, '#e8a832', 11);
-  circ(c, 25 + armSwing * 0.5, -55, 6, '#f2c49b');
-  line(c, -15, -96, -23 - armSwing * 0.5, -60, '#d9962a', 11);
-  circ(c, -24 - armSwing * 0.5, -57, 6, '#f2c49b');
-  // teal scarf, fluttering
+  c.moveTo(-13, -104);
+  c.bezierCurveTo(-17, -92, -15, -78, -13, -66);          // left side into waist
+  c.bezierCurveTo(-16, -54, -21, -44, -24, -35);          // flare to hem
+  c.bezierCurveTo(-12, -30, 12, -30, 25, -35);            // curved hem
+  c.bezierCurveTo(21, -46, 16, -56, 14, -68);
+  c.bezierCurveTo(16, -82, 15, -95, 12, -104);            // right side
+  c.bezierCurveTo(4, -109, -6, -109, -13, -104);
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(120,70,10,0.5)'; c.lineWidth = 2; c.stroke();
+  // shading fold + rim light
+  c.fillStyle = 'rgba(150,85,15,0.35)'; c.beginPath();
+  c.moveTo(-13, -100); c.bezierCurveTo(-15, -76, -13, -58, -20, -37);
+  c.bezierCurveTo(-14, -34, -9, -33, -6, -33);
+  c.bezierCurveTo(-9, -58, -9, -80, -7, -102); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,240,190,0.75)'; c.lineWidth = 2.2; c.beginPath();
+  c.moveTo(13, -100); c.bezierCurveTo(15, -80, 15, -58, 22, -38); c.stroke();
+  // placket, buttons, belt, pocket
+  c.strokeStyle = 'rgba(120,70,10,0.65)'; c.lineWidth = 2; c.beginPath();
+  c.moveTo(3, -103); c.bezierCurveTo(4, -80, 4, -56, 6, -36); c.stroke();
+  circ(c, 9, -90, 2.6, '#7a4a12'); circ(c, 9.5, -76, 2.6, '#7a4a12'); circ(c, 10, -62, 2.6, '#7a4a12');
+  c.fillStyle = '#b5721c'; c.beginPath();
+  c.moveTo(-14, -64); c.quadraticCurveTo(0, -60, 15, -64); c.lineTo(15, -57); c.quadraticCurveTo(0, -53, -14, -57); c.closePath(); c.fill();
+  rr(c, 1, -63, 8, 7, 2); c.strokeStyle = '#7a4a12'; c.lineWidth = 1.8; c.stroke();
+  c.fillStyle = 'rgba(185,110,25,0.9)'; c.beginPath();
+  c.moveTo(-19, -50); c.lineTo(-7, -50); c.lineTo(-8, -39); c.quadraticCurveTo(-13, -37, -18, -39); c.closePath(); c.fill();
+  // collar
+  c.fillStyle = '#e8a832'; c.beginPath();
+  c.moveTo(-11, -106); c.quadraticCurveTo(0, -99, 12, -106); c.lineTo(9, -97); c.quadraticCurveTo(0, -92, -8, -97); c.closePath(); c.fill();
+  // satchel on a diagonal strap, soft trapezoid with flap + clasp
+  line(c, -11, -102, 15, -62, '#6b4630', 4.5);
+  c.fillStyle = '#8a5a38'; c.beginPath();
+  c.moveTo(6, -64); c.lineTo(29, -64); c.quadraticCurveTo(31, -50, 28, -43);
+  c.quadraticCurveTo(17, -40, 7, -43); c.quadraticCurveTo(4, -53, 6, -64); c.closePath(); c.fill();
+  c.fillStyle = '#6b4630'; c.beginPath();
+  c.moveTo(6, -64); c.lineTo(29, -64); c.quadraticCurveTo(30, -57, 28, -54);
+  c.quadraticCurveTo(17, -51, 7, -54); c.quadraticCurveTo(5, -59, 6, -64); c.closePath(); c.fill();
+  circ(c, 17, -55, 2.6, '#e8c87a');
+  // near arm, bent at the elbow
+  limb(c, 11, -99, 21 + armSwing * 0.6, -76, 12.5, 9.5, '#f0b23a');
+  limb(c, 21 + armSwing * 0.6, -76, 19 + armSwing, -55, 9.5, 7.5, '#f6c445');
+  circ(c, 19 + armSwing, -52, 4.8, '#f2c49b');
+  // scarf: wrapped band + fluttering tail
   const fl = Math.sin(t * 3.4) * 4;
-  poly(c, [[-13, -104], [-30 - fl, -92 + fl], [-16, -82]], '#2e8f8a');
-  c.fillStyle = '#35a39c'; rr(c, -14, -110, 30, 13, 6); c.fill();
-  // head, hair bun, face
-  circ(c, 1, -124, 19, '#f2c49b');
-  c.fillStyle = '#5a3620'; c.beginPath(); c.arc(-2, -130, 19, Math.PI * 0.85, Math.PI * 2.05); c.fill();
-  circ(c, -16, -142, 9, '#5a3620'); circ(c, -16, -142, 4, '#e86a5a'); // bun + ribbon
-  c.fillStyle = '#5a3620'; c.beginPath(); c.ellipse(-13, -116, 7, 13, 0.25, 0, 7); c.fill(); // side hair
-  circ(c, 10, -124, 2.6, INK);
-  c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(11, -115, 5, 0.25, 1.7); c.stroke();
-  circ(c, 15, -117, 4.5, 'rgba(240,130,110,0.55)');
+  c.fillStyle = '#2e8f8a'; c.beginPath();
+  c.moveTo(-12, -108); c.bezierCurveTo(-24 - fl, -102, -30 - fl, -92 + fl, -27 - fl, -84 + fl);
+  c.bezierCurveTo(-20, -88, -15, -94, -12, -99); c.closePath(); c.fill();
+  c.fillStyle = '#35a39c'; c.beginPath();
+  c.moveTo(-12, -112); c.quadraticCurveTo(0, -106, 13, -112);
+  c.quadraticCurveTo(14, -103, 8, -100); c.quadraticCurveTo(0, -97, -9, -100);
+  c.quadraticCurveTo(-14, -105, -12, -112); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(20,90,85,0.6)'; c.lineWidth = 1.6; c.beginPath();
+  c.moveTo(-10, -106); c.quadraticCurveTo(0, -101, 11, -106); c.stroke();
+  // head + bun with ribbon
+  headProfile(c, 1, -124, '#f2c49b', '#5a3620');
+  circ(c, -13, -146, 8, '#5a3620');
+  c.strokeStyle = 'rgba(255,220,170,0.4)'; c.lineWidth = 1.6; c.beginPath(); c.arc(-13, -146, 5.5, 3.4, 5.6); c.stroke();
+  poly(c, [[-13, -148], [-21, -154], [-20, -144]], '#e86a5a');
+  poly(c, [[-13, -148], [-6, -155], [-5, -145]], '#e86a5a');
+  circ(c, -13, -148, 2.6, '#c94f3f');
   c.restore();
 }
 
 function drawMara(c, x, feetY, t) {
   c.save(); c.translate(x, feetY);
-  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, 3, 30, 7, 0, 0, 7); c.fill();
-  poly(c, [[-20, 0], [-14, -78], [16, -78], [24, 0]], '#33566b'); // long coat skirt
-  c.fillStyle = '#3f6b84'; rr(c, -17, -112, 36, 42, 10); c.fill();
-  c.fillStyle = '#e8e0cc'; poly(c, [[-8, -112], [10, -112], [1, -88]], '#e8e0cc'); // shirt
-  line(c, -14, -104, -30, -66 + Math.sin(t * 1.8) * 3, '#3f6b84', 11); circ(c, -31, -63 + Math.sin(t * 1.8) * 3, 6, '#c98d64');
-  line(c, 16, -104, 30, -74, '#33566b', 11); circ(c, 31, -71, 6, '#c98d64');
-  // net over arm
-  c.strokeStyle = 'rgba(230,220,190,0.6)'; c.lineWidth = 1.4;
-  for (let i = 0; i < 5; i++) { line(c, 22 + i * 5, -72, 16 + i * 7, -30, 'rgba(230,220,190,0.55)', 1.3); line(c, 14, -66 + i * 9, 48, -60 + i * 8, 'rgba(230,220,190,0.45)', 1.2); }
-  circ(c, 0, -128, 18, '#c98d64');
-  c.fillStyle = '#d8d3c8'; c.beginPath(); c.arc(-2, -134, 18, Math.PI * 0.8, Math.PI * 2.1); c.fill();
-  circ(c, -15, -146, 8, '#d8d3c8');
-  poly(c, [[-24, -140], [24, -140], [14, -152], [-14, -152]], '#274b5c'); // sou'wester
-  circ(c, -7, -127, 2.4, INK); circ(c, 8, -127, 2.4, INK);
-  c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(0, -118, 6, 0.3, 2.6); c.stroke();
+  c.fillStyle = 'rgba(0,0,0,0.38)'; c.beginPath(); c.ellipse(0, 3, 27, 6.5, 0, 0, 7); c.fill();
+  const sway = Math.sin(t * 1.8) * 3;
+  // long coat: fitted bodice flowing into a wide curved skirt
+  const coat = grad(c, -26, 0, 28, 0, [[0, '#274b5c'], [0.45, '#3f6b84'], [1, '#4d7f9c']]);
+  c.fillStyle = coat; c.beginPath();
+  c.moveTo(-12, -112);
+  c.bezierCurveTo(-15, -94, -13, -80, -11, -70);
+  c.bezierCurveTo(-17, -46, -23, -22, -26, -2);
+  c.bezierCurveTo(-12, 2, 14, 2, 27, -2);
+  c.bezierCurveTo(23, -26, 17, -48, 13, -70);
+  c.bezierCurveTo(15, -88, 14, -101, 11, -112);
+  c.bezierCurveTo(3, -116, -5, -116, -12, -112);
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(15,35,48,0.6)'; c.lineWidth = 2; c.stroke();
+  c.strokeStyle = 'rgba(190,225,240,0.5)'; c.lineWidth = 2; c.beginPath();
+  c.moveTo(12, -108); c.bezierCurveTo(15, -82, 18, -44, 24, -6); c.stroke();
+  // shirt V + buttons + waist sash
+  poly(c, [[-7, -112], [8, -112], [1, -90]], '#e8e0cc');
+  circ(c, 1, -96, 2, '#8a7a5c'); circ(c, 1, -86, 2, '#8a7a5c');
+  c.fillStyle = '#c9553e'; c.beginPath();
+  c.moveTo(-12, -72); c.quadraticCurveTo(0, -68, 13, -72); c.lineTo(13, -65); c.quadraticCurveTo(0, -61, -12, -65); c.closePath(); c.fill();
+  // arms: one gesturing, one holding the net
+  limb(c, -11, -106, -24, -84 + sway, 11.5, 9, '#33566b');
+  limb(c, -24, -84 + sway, -29, -63 + sway, 9, 7, '#3f6b84');
+  circ(c, -29, -60 + sway, 4.6, '#c98d64');
+  limb(c, 11, -106, 23, -86, 11.5, 9, '#3f6b84');
+  limb(c, 23, -86, 29, -68, 9, 7, '#4d7f9c');
+  circ(c, 30, -65, 4.6, '#c98d64');
+  // fishing net draped from her hand, curved strands
+  c.strokeStyle = 'rgba(230,220,190,0.55)'; c.lineWidth = 1.3;
+  for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(30, -64); c.quadraticCurveTo(26 + i * 6, -46, 18 + i * 8, -26 - Math.abs(i - 2) * 3); c.stroke(); }
+  for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(17 + i * 2, -56 + i * 9); c.quadraticCurveTo(32, -50 + i * 9, 49 - i * 2, -54 + i * 8); c.stroke(); }
+  // head (front-ish), grey hair, sou'wester with curved brim
+  headProfile(c, 0, -128, '#c98d64', '#d8d3c8', { shade: '#b57a52', light: '#dda87e' });
+  circ(c, -12, -148, 7.5, '#d8d3c8');
+  c.fillStyle = '#274b5c'; c.beginPath();
+  c.moveTo(-15, -146); c.bezierCurveTo(-12, -158, 12, -158, 15, -146);
+  c.bezierCurveTo(24, -144, 27, -139, 24, -136);
+  c.bezierCurveTo(10, -141, -12, -141, -25, -135);
+  c.bezierCurveTo(-28, -140, -23, -145, -15, -146); c.closePath(); c.fill();
+  c.fillStyle = '#f2c445'; c.beginPath(); c.ellipse(0, -147, 13, 2.6, 0, 0, 7); c.fill();
   c.restore();
 }
 
 function drawTam(c, x, feetY, t) {
   c.save(); c.translate(x, feetY);
-  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, 3, 32, 7, 0, 0, 7); c.fill();
-  line(c, -8, -46, -10, -4, '#4a3a5c', 13); line(c, 10, -46, 13, -4, '#3d2f4d', 13);
-  c.fillStyle = '#2c2118'; rr(c, -20, -9, 22, 9, 4); c.fill(); rr(c, 3, -9, 22, 9, 4); c.fill();
-  c.fillStyle = '#7a4a7e'; c.beginPath(); c.ellipse(0, -78, 27, 38, 0, 0, 7); c.fill(); // round jumper
-  c.fillStyle = '#e8e0cc'; rr(c, -16, -96, 32, 52, 6); c.fill(); // apron
-  line(c, -16, -84, 16, -84, '#c9b896', 3);
+  c.fillStyle = 'rgba(0,0,0,0.38)'; c.beginPath(); c.ellipse(0, 3, 29, 6.5, 0, 0, 7); c.fill();
+  // tapered trousers + shoes
+  limb(c, -8, -48, -10, -14, 14, 10, '#42335a');
+  limb(c, 9, -48, 12, -14, 14, 10, '#3d2f4d');
+  boot(c, -11, -1, '#2c2118'); boot(c, 11, -1, '#332619');
+  // jumper: broad shoulders tapering to the waist (not an ellipse)
+  const jump = grad(c, -28, 0, 30, 0, [[0, '#5f3763'], [0.45, '#7a4a7e'], [1, '#8f5a94']]);
+  c.fillStyle = jump; c.beginPath();
+  c.moveTo(-19, -108);
+  c.bezierCurveTo(-26, -92, -25, -66, -19, -48);
+  c.bezierCurveTo(-8, -43, 10, -43, 20, -48);
+  c.bezierCurveTo(26, -68, 25, -94, 18, -108);
+  c.bezierCurveTo(6, -114, -8, -114, -19, -108);
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(40,20,48,0.55)'; c.lineWidth = 2; c.stroke();
+  c.strokeStyle = 'rgba(235,200,245,0.45)'; c.lineWidth = 2; c.beginPath();
+  c.moveTo(18, -104); c.bezierCurveTo(24, -84, 23, -62, 19, -50); c.stroke();
+  // apron with curved bib, pocket, waist ties
+  c.fillStyle = '#e8e0cc'; c.beginPath();
+  c.moveTo(-11, -104); c.quadraticCurveTo(0, -99, 11, -104);
+  c.bezierCurveTo(14, -84, 15, -64, 14, -48);
+  c.quadraticCurveTo(0, -44, -14, -48);
+  c.bezierCurveTo(-15, -66, -14, -86, -11, -104); c.closePath(); c.fill();
+  c.strokeStyle = '#c9b896'; c.lineWidth = 2; c.beginPath();
+  c.moveTo(-13, -76); c.quadraticCurveTo(0, -72, 13, -76); c.stroke();
+  rr(c, -8, -66, 16, 12, 3); c.stroke();
+  line(c, -14, -76, -24, -66, '#c9b896', 3); line(c, 14, -76, 24, -68, '#c9b896', 3);
+  // arms: one waving (bent), one at his side
   const wave = Math.sin(t * 2.6) * 6;
-  line(c, 22, -100, 40, -122 + wave, '#7a4a7e', 12); circ(c, 41, -124 + wave, 6.5, '#8a5a3c');
-  line(c, -22, -100, -34, -64, '#6b3f70', 12); circ(c, -35, -61, 6.5, '#8a5a3c');
-  circ(c, 0, -130, 19, '#8a5a3c');
-  c.fillStyle = '#241a20'; c.beginPath(); c.arc(0, -138, 19, Math.PI * 0.95, Math.PI * 2.05); c.fill();
-  circ(c, 0, -152, 7, '#241a20');
-  c.fillStyle = '#241a20'; c.beginPath(); c.ellipse(0, -114, 11, 8, 0, 0, Math.PI); c.fill(); // beard
-  circ(c, -7, -130, 2.5, INK); circ(c, 8, -130, 2.5, INK);
-  c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, -120, 7, 0.35, 2.7); c.stroke();
+  limb(c, -18, -102, -29, -78, 13, 10, '#6b3f70');
+  limb(c, -29, -78, -32, -56, 10, 8, '#7a4a7e');
+  circ(c, -32, -53, 5, '#8a5a3c');
+  limb(c, 18, -102, 33, -112 + wave * 0.4, 13, 10, '#7a4a7e');
+  limb(c, 33, -112 + wave * 0.4, 38, -132 + wave, 10, 8, '#8f5a94');
+  circ(c, 39, -135 + wave, 5.2, '#8a5a3c');
+  // head + hair + shaped beard
+  headProfile(c, 0, -128, '#8a5a3c', '#241a20', { shade: '#74482c', light: '#a06c46' });
+  circ(c, -6, -150, 6.5, '#241a20');
+  c.fillStyle = '#241a20'; c.beginPath();
+  c.moveTo(-9, -118); c.bezierCurveTo(-8, -106, -2, -100, 4, -101);
+  c.bezierCurveTo(11, -102, 14, -110, 12, -118);
+  c.bezierCurveTo(6, -113, -3, -113, -9, -118); c.closePath(); c.fill();
+  c.strokeStyle = '#fff'; c.lineWidth = 2.2; c.beginPath(); c.arc(6, -117, 4.6, 0.4, 1.9); c.stroke();
   c.restore();
 }
 
 function drawCat(c, x, y, t, fed) {
   c.save(); c.translate(x, y);
-  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, 4, 34, 7, 0, 0, 7); c.fill();
-  const tail = Math.sin(t * 2.4) * 9;
-  c.strokeStyle = '#3a3f4a'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath();
-  c.moveTo(26, -8); c.quadraticCurveTo(52, -16, 48 + tail, -44); c.stroke();
-  c.fillStyle = '#454b58'; c.beginPath(); c.ellipse(0, -18, 34, 20, 0, 0, 7); c.fill();
-  c.strokeStyle = 'rgba(20,24,32,0.7)'; c.lineWidth = 4;
-  [-16, -4, 8].forEach(dx => { c.beginPath(); c.moveTo(dx, -36); c.lineTo(dx + 3, -20); c.stroke(); });
-  circ(c, -30, -30, 17, '#4d5462');
-  poly(c, [[-44, -42], [-40, -58], [-30, -46]], '#4d5462');
-  poly(c, [[-24, -46], [-16, -58], [-13, -42]], '#4d5462');
-  poly(c, [[-41, -45], [-39, -53], [-33, -46]], '#e89a9a');
-  if (fed) { // content closed eyes
-    c.strokeStyle = INK; c.lineWidth = 2.4;
-    c.beginPath(); c.arc(-37, -31, 4, 0.2, 2.6); c.stroke();
-    c.beginPath(); c.arc(-23, -31, 4, 0.2, 2.6); c.stroke();
-  } else { circ(c, -37, -31, 3, '#f2c445'); circ(c, -23, -31, 3, '#f2c445'); circ(c, -37, -31, 1.4, INK); circ(c, -23, -31, 1.4, INK); }
-  circ(c, -30, -24, 2.4, '#e89a9a');
-  c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1.4;
-  line(c, -44, -24, -58, -27, 'rgba(255,255,255,0.7)', 1.4); line(c, -44, -21, -57, -18, 'rgba(255,255,255,0.7)', 1.4);
-  c.fillStyle = '#454b58'; rr(c, -26, -8, 13, 8, 4); c.fill(); rr(c, 8, -8, 13, 8, 4); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.38)'; c.beginPath(); c.ellipse(0, 4, 32, 6.5, 0, 0, 7); c.fill();
+  const tail = Math.sin(t * 2.4) * 8;
+  // tail: tapered curve, lighter tip
+  c.strokeStyle = '#3a3f4a'; c.lineCap = 'round';
+  c.lineWidth = 8; c.beginPath(); c.moveTo(24, -10); c.quadraticCurveTo(46, -14, 47 + tail, -34); c.stroke();
+  c.lineWidth = 5.5; c.beginPath(); c.moveTo(47 + tail, -34); c.quadraticCurveTo(47 + tail, -42, 43 + tail, -47); c.stroke();
+  circ(c, 43 + tail, -47, 3.4, '#6a7282');
+  // body: loaf with chest, haunch and back curve (not a plain ellipse)
+  const fur = grad(c, 0, -42, 0, 0, [[0, '#596273'], [0.6, '#454b58'], [1, '#363c47']]);
+  c.fillStyle = fur; c.beginPath();
+  c.moveTo(-30, -6);
+  c.bezierCurveTo(-38, -18, -34, -32, -22, -38);
+  c.bezierCurveTo(-6, -45, 16, -44, 27, -34);
+  c.bezierCurveTo(36, -26, 36, -12, 28, -5);
+  c.bezierCurveTo(10, 0, -16, 0, -30, -6);
+  c.closePath(); c.fill();
+  // haunch shading + stripes following the back
+  c.fillStyle = 'rgba(20,24,32,0.35)'; c.beginPath(); c.ellipse(19, -17, 13, 15, 0.3, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(20,24,32,0.65)'; c.lineWidth = 3.6; c.lineCap = 'round';
+  [[-14, -40], [-2, -43], [10, -41]].forEach(([dx, dy]) => {
+    c.beginPath(); c.moveTo(dx, dy); c.quadraticCurveTo(dx + 2, dy + 8, dx + 4, dy + 15); c.stroke();
+  });
+  c.strokeStyle = 'rgba(200,215,235,0.4)'; c.lineWidth = 2; c.beginPath();
+  c.moveTo(-24, -37); c.bezierCurveTo(-6, -44, 14, -43, 26, -34); c.stroke();
+  // front paws tucked forward
+  c.fillStyle = '#4d5462';
+  c.beginPath(); c.ellipse(-24, -4, 11, 5, 0, 0, 7); c.fill();
+  c.beginPath(); c.ellipse(-4, -3, 11, 5, 0, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(20,24,32,0.6)'; c.lineWidth = 1.6;
+  line(c, -29, -7, -29, -2, 'rgba(20,24,32,0.6)', 1.6); line(c, -9, -6, -9, -1, 'rgba(20,24,32,0.6)', 1.6);
+  // head: cheeked shape, ears with inner pink, muzzle
+  c.fillStyle = '#4d5462'; c.beginPath();
+  c.moveTo(-46, -34);
+  c.bezierCurveTo(-47, -46, -38, -53, -29, -52);
+  c.bezierCurveTo(-19, -51, -13, -44, -14, -35);
+  c.bezierCurveTo(-15, -26, -22, -20, -30, -20);
+  c.bezierCurveTo(-39, -20, -45, -26, -46, -34);
+  c.closePath(); c.fill();
+  poly(c, [[-44, -46], [-42, -60], [-33, -50]], '#4d5462');
+  poly(c, [[-27, -51], [-19, -61], [-16, -48]], '#4d5462');
+  poly(c, [[-41, -48], [-40, -55], [-35, -49]], '#e89a9a');
+  poly(c, [[-24, -51], [-20, -56], [-19, -49]], '#e89a9a');
+  c.fillStyle = '#596273'; c.beginPath(); c.ellipse(-31, -27, 8, 6, 0, 0, 7); c.fill();
+  if (fed) {
+    c.strokeStyle = INK; c.lineWidth = 2.4; c.lineCap = 'round';
+    c.beginPath(); c.arc(-38, -37, 4, 0.2, 2.6); c.stroke();
+    c.beginPath(); c.arc(-24, -37, 4, 0.2, 2.6); c.stroke();
+  } else {
+    c.fillStyle = '#f2c445';
+    c.beginPath(); c.ellipse(-38, -38, 3.4, 4.2, 0, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(-24, -38, 3.4, 4.2, 0, 0, 7); c.fill();
+    c.fillStyle = INK;
+    c.beginPath(); c.ellipse(-38, -38, 1.3, 3, 0, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(-24, -38, 1.3, 3, 0, 0, 7); c.fill();
+    circ(c, -39, -40, 0.9, '#fff'); circ(c, -25, -40, 0.9, '#fff');
+  }
+  poly(c, [[-33, -30], [-28, -30], [-30.5, -26.5]], '#e89a9a');
+  c.strokeStyle = 'rgba(20,24,32,0.7)'; c.lineWidth = 1.6; c.beginPath();
+  c.moveTo(-30.5, -26.5); c.quadraticCurveTo(-30.5, -23.5, -34, -23); c.stroke();
+  c.beginPath(); c.moveTo(-30.5, -26.5); c.quadraticCurveTo(-30.5, -23.5, -27, -23); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 1.3;
+  line(c, -42, -29, -56, -32, 'rgba(255,255,255,0.65)', 1.3);
+  line(c, -42, -26, -55, -23, 'rgba(255,255,255,0.65)', 1.3);
+  line(c, -19, -29, -7, -32, 'rgba(255,255,255,0.5)', 1.3);
   c.restore();
 }
 
 // ---------------- scenes ----------------
 function scenePier(c, t, s) {
   sky(c, 11);
-  // distant headland + dark lighthouse
-  poly(c, [[640, 330], [780, 262], [960, 300], [960, 360], [640, 360]], '#14303f');
-  c.fillStyle = '#1d4256'; c.fillRect(868, 168, 30, 104);
-  c.fillStyle = '#e8e0cc'; c.fillRect(868, 196, 30, 16); c.fillRect(868, 232, 30, 16);
-  poly(c, [[862, 170], [904, 170], [883, 146]], '#0e2230');
-  circ(c, 883, 160, 7, s.flags.lensInstalled ? '#ffe9a8' : '#33475a');
-  if (s.flags.lensInstalled || s.ending) glow(c, 883, 160, 70, 'rgba(255,220,140,0.9)', 0.7);
+  // distant headland: rolling layered hills + tapered lighthouse
+  c.fillStyle = '#1a3a4c';
+  c.beginPath(); c.moveTo(600, 352); c.quadraticCurveTo(700, 276, 796, 292);
+  c.quadraticCurveTo(892, 268, 960, 300); c.lineTo(960, 360); c.lineTo(600, 360); c.closePath(); c.fill();
+  c.fillStyle = '#14303f';
+  c.beginPath(); c.moveTo(660, 356); c.quadraticCurveTo(790, 300, 960, 330); c.lineTo(960, 362); c.lineTo(660, 362); c.closePath(); c.fill();
+  // pine silhouettes on the headland
+  [[706, 302], [736, 294], [920, 306], [946, 316]].forEach(([x, y]) => {
+    line(c, x, y + 16, x, y, '#0d2432', 4);
+    poly(c, [[x - 11, y + 4], [x + 11, y + 4], [x, y - 20]], '#0d2432');
+    poly(c, [[x - 8, y - 6], [x + 8, y - 6], [x, y - 26]], '#0d2432');
+  });
+  // lighthouse: curved tapered tower, gallery, domed cap
+  c.fillStyle = grad(c, 866, 0, 902, 0, [[0, '#2a5468'], [0.6, '#1d4256'], [1, '#122a3a']]);
+  c.beginPath(); c.moveTo(866, 274); c.quadraticCurveTo(870, 220, 874, 176);
+  c.lineTo(894, 176); c.quadraticCurveTo(898, 220, 902, 274); c.closePath(); c.fill();
+  c.save(); c.clip();
+  c.fillStyle = '#e8e0cc';
+  c.beginPath(); c.moveTo(864, 198); c.quadraticCurveTo(884, 206, 904, 198); c.lineTo(904, 214); c.quadraticCurveTo(884, 222, 864, 214); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(864, 234); c.quadraticCurveTo(884, 242, 904, 234); c.lineTo(904, 250); c.quadraticCurveTo(884, 258, 864, 250); c.closePath(); c.fill();
+  c.restore();
+  c.fillStyle = '#0e2230'; rr(c, 866, 164, 36, 10, 4); c.fill();
+  c.strokeStyle = '#0e2230'; c.lineWidth = 2.4;
+  for (let gx = 870; gx <= 898; gx += 7) line(c, gx, 164, gx, 152, '#0e2230', 2.4);
+  c.fillStyle = '#22404f'; rr(c, 874, 138, 20, 16, 3); c.fill();
+  c.fillStyle = '#0e2230';
+  c.beginPath(); c.moveTo(868, 140); c.quadraticCurveTo(884, 116, 900, 140); c.closePath(); c.fill();
+  circ(c, 884, 114, 3.4, '#c9a13c');
+  circ(c, 884, 146, 6, s.flags.lensInstalled ? '#ffe9a8' : '#33475a');
+  if (s.flags.lensInstalled || s.ending) glow(c, 884, 146, 70, 'rgba(255,220,140,0.9)', 0.7);
   water(c, 344, t, 21);
   // harbour houses, left
   house(c, 18, 252, 128, 196, '#2a4a5e', '#17303f'); litWindow(c, 44, 292, 30, 42); litWindow(c, 92, 292, 30, 42, '#ffb066'); litWindow(c, 64, 362, 34, 46);
   house(c, 140, 286, 110, 162, '#37586b', '#1d3a4a'); litWindow(c, 168, 322, 28, 38); litWindow(c, 204, 380, 26, 34, '#ffb066');
-  // clockmaker workshop building, centre
-  c.fillStyle = '#4a3f56'; c.fillRect(392, 196, 216, 254);
-  poly(c, [[378, 200], [500, 118], [622, 200]], '#2c2438');
-  c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(574, 196, 34, 254);
+  // clockmaker workshop building, centre: crooked organic tower-house
+  c.fillStyle = grad(c, 392, 196, 608, 196, [[0, '#55466a'], [0.7, '#4a3f56'], [1, '#2e2638']]);
+  c.beginPath();
+  c.moveTo(396, 450);
+  c.quadraticCurveTo(386, 330, 394, 210);
+  c.quadraticCurveTo(500, 192, 606, 210);
+  c.quadraticCurveTo(614, 330, 604, 450);
+  c.closePath(); c.fill();
+  c.save(); c.clip();
+  const wr = rng(31);
+  for (let i = 0; i < 9; i++) { // plaster wash
+    c.fillStyle = 'rgba(255,220,190,' + (0.03 + wr() * 0.05) + ')';
+    c.beginPath(); c.ellipse(410 + wr() * 190, 220 + wr() * 220, 26 + wr() * 40, 14 + wr() * 26, wr(), 0, 7); c.fill();
+  }
+  c.strokeStyle = 'rgba(20,14,28,0.4)'; c.lineWidth = 6; // timber frame
+  [412, 500, 588].forEach(x => { c.beginPath(); c.moveTo(x, 200); c.quadraticCurveTo(x + (x < 500 ? -6 : 6), 330, x, 450); c.stroke(); });
+  line(c, 390, 300, 610, 296, 'rgba(20,14,28,0.32)', 6);
+  c.fillStyle = 'rgba(16,24,34,0.45)'; c.fillRect(388, 424, 224, 26); // stone footing
+  c.strokeStyle = 'rgba(210,225,230,0.15)'; c.lineWidth = 2;
+  for (let sx = 404; sx < 606; sx += 30) { c.beginPath(); c.arc(sx, 437, 13, Math.PI, 0); c.stroke(); }
+  c.restore();
+  // chimney with curling smoke
+  c.fillStyle = '#5a4038';
+  c.beginPath(); c.moveTo(548, 168); c.lineTo(552, 116); c.lineTo(574, 112); c.lineTo(576, 160); c.closePath(); c.fill();
+  c.fillStyle = '#3d2a24'; rr(c, 548, 104, 31, 10, 3); c.fill();
+  smoke(c, 563, 100, t, 0.37);
+  // sagging shingled roof, deep overhang
+  c.fillStyle = grad(c, 380, 112, 380, 214, [[0, '#3a2f4a'], [1, '#1e1828']]);
+  c.beginPath();
+  c.moveTo(372, 216);
+  c.quadraticCurveTo(428, 152, 492, 120);
+  c.quadraticCurveTo(500, 112, 510, 120);
+  c.quadraticCurveTo(574, 152, 628, 216);
+  c.quadraticCurveTo(500, 196, 372, 216);
+  c.closePath(); c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(255,205,160,0.15)'; c.lineWidth = 2.4;
+  for (let row = 0; row < 4; row++) {
+    const ry = 138 + row * 22;
+    for (let sx = 384 + (row % 2) * 14; sx < 624; sx += 29) { c.beginPath(); c.arc(sx, ry, 14, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
+  }
+  c.fillStyle = 'rgba(255,180,110,0.12)';
+  c.beginPath(); c.ellipse(452, 148, 84, 17, -0.55, 0, 7); c.fill();
+  c.restore();
+  line(c, 486, 118, 516, 118, 'rgba(255,215,170,0.45)', 6);
+  // weathervane: little brass heron
+  line(c, 501, 118, 501, 88, '#141e28', 3.4);
+  c.strokeStyle = '#c9a13c'; c.lineWidth = 3; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(484, 92); c.quadraticCurveTo(500, 80, 518, 90); c.stroke();
+  poly(c, [[518, 90], [528, 86], [520, 96]], '#c9a13c'); circ(c, 501, 86, 3.4, '#c9a13c');
+  vine(c, 602, 230, 150, 77);
+  hangingLantern(c, 416, 226, t);
   // round clock window
   glow(c, 500, 196, 66, 'rgba(255,190,90,0.7)', 0.5);
   circ(c, 500, 196, 40, '#ffca7a'); c.strokeStyle = '#241a2e'; c.lineWidth = 7; c.beginPath(); c.arc(500, 196, 40, 0, 7); c.stroke();
@@ -243,11 +629,40 @@ function scenePier(c, t, s) {
   // pier deck
   planks(c, 448);
   // moored boats right, empty mooring
-  const bob = Math.sin(t * 1.3) * 4;
-  poly(c, [[712, 404 + bob], [846, 404 + bob], [822, 436 + bob], [734, 436 + bob]], '#7a3b2e');
-  line(c, 778, 404 + bob, 778, 322 + bob, '#4a3020', 5);
-  poly(c, [[782, 330 + bob], [782, 398 + bob], [826, 398 + bob]], 'rgba(244,227,193,0.92)');
-  poly(c, [[774, 340 + bob], [774, 398 + bob], [740, 398 + bob]], 'rgba(232,106,90,0.9)');
+  const bob = Math.sin(t * 1.3) * 4, tilt = Math.sin(t * 1.3 + 0.6) * 0.02;
+  c.save(); c.translate(778, 420 + bob); c.rotate(tilt); c.translate(-778, -420);
+  // curved wooden hull with plank lines and painted stripe
+  c.fillStyle = grad(c, 712, 396, 712, 442, [[0, '#96503c'], [0.55, '#7a3b2e'], [1, '#4a241c']]);
+  c.beginPath();
+  c.moveTo(706, 398);
+  c.quadraticCurveTo(700, 424, 736, 438);
+  c.quadraticCurveTo(790, 448, 826, 434);
+  c.quadraticCurveTo(852, 422, 850, 396);
+  c.quadraticCurveTo(778, 410, 706, 398);
+  c.closePath(); c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(30,16,12,0.45)'; c.lineWidth = 2.4;
+  [414, 426, 437].forEach(yy => { c.beginPath(); c.moveTo(700, yy); c.quadraticCurveTo(778, yy + 10, 856, yy - 2); c.stroke(); });
+  c.fillStyle = 'rgba(244,227,193,0.85)'; c.fillRect(700, 402, 156, 6);
+  c.restore();
+  line(c, 706, 398, 850, 396, '#3d2018', 5);
+  // mast, rigging, billowing sails
+  line(c, 778, 404, 778, 318, '#4a3020', 5);
+  c.strokeStyle = 'rgba(240,225,195,0.55)'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(778, 320); c.lineTo(712, 398); c.moveTo(778, 320); c.lineTo(846, 396); c.stroke();
+  c.fillStyle = 'rgba(244,227,193,0.95)';
+  c.beginPath(); c.moveTo(784, 326); c.quadraticCurveTo(820, 356, 830, 398); c.lineTo(784, 398); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(200,170,130,0.5)';
+  c.beginPath(); c.moveTo(784, 326); c.quadraticCurveTo(806, 358, 812, 398); c.lineTo(784, 398); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(232,106,90,0.92)';
+  c.beginPath(); c.moveTo(772, 336); c.quadraticCurveTo(742, 364, 738, 398); c.lineTo(772, 398); c.closePath(); c.fill();
+  // pennant + stern lantern
+  poly(c, [[778, 318], [800 + Math.sin(t * 6) * 3, 324], [778, 332]], '#e86a5a');
+  hangingLantern(c, 846, 388, t);
+  c.restore();
+  // reflection shimmer under the hull
+  c.strokeStyle = 'rgba(255,200,140,0.3)'; c.lineWidth = 3;
+  [446, 456].forEach((yy, i) => { c.beginPath(); c.moveTo(726 + Math.sin(t * 2 + i) * 6, yy); c.lineTo(832, yy); c.stroke(); });
   c.strokeStyle = 'rgba(240,220,180,0.6)'; c.lineWidth = 2.5;
   c.beginPath(); c.moveTo(700, 452); c.quadraticCurveTo(760, 428, 820, 450); c.stroke(); // mooring rope
   circ(c, 700, 452, 9, '#2c2118'); c.fillStyle = '#4a3a30'; c.fillRect(692, 430, 16, 24);
@@ -269,6 +684,13 @@ function scenePier(c, t, s) {
 
 function sceneWorkshop(c, t, s) {
   c.fillStyle = grad(c, 0, 0, 0, H, [[0, '#3a2c33'], [0.7, '#4a3540'], [1, '#2c1f26']]); c.fillRect(0, 0, W, H);
+  // curved ceiling beams + wainscot panelling
+  c.strokeStyle = 'rgba(24,14,18,0.85)'; c.lineWidth = 17; c.lineCap = 'round';
+  [150, 480, 810].forEach(x => { c.beginPath(); c.moveTo(x - 130, -8); c.quadraticCurveTo(x, 44, x + 130, -8); c.stroke(); });
+  c.fillStyle = 'rgba(30,19,24,0.55)'; c.fillRect(0, 392, W, 56);
+  c.strokeStyle = 'rgba(255,205,160,0.13)'; c.lineWidth = 3;
+  for (let x = 36; x < W; x += 118) { rr(c, x, 402, 92, 38, 9); c.stroke(); }
+  line(c, 0, 392, W, 392, 'rgba(255,205,160,0.22)', 4);
   const r = rng(5);
   c.strokeStyle = 'rgba(0,0,0,0.16)'; c.lineWidth = 2;
   for (let x = 0; x < W; x += 92) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 448); c.stroke(); }
@@ -345,9 +767,51 @@ function sceneMarket(c, t, s) {
   // rooftops + observatory dome far right
   house(c, 330, 238, 120, 150, '#2a4a5e', '#17303f'); litWindow(c, 362, 282, 26, 36); litWindow(c, 402, 282, 26, 36, '#ffb066');
   house(c, 452, 262, 104, 126, '#37586b', '#1d3a4a'); litWindow(c, 486, 300, 26, 36);
-  c.fillStyle = '#22404f'; c.fillRect(806, 252, 154, 150);
-  c.fillStyle = '#2e5a6b'; c.beginPath(); c.arc(883, 254, 74, Math.PI, 0); c.fill();
-  c.fillStyle = '#0d2233'; c.fillRect(872, 178, 22, 80);
+  // observatory: stone drum, ribbed verdigris dome, slit with telescope
+  c.fillStyle = grad(c, 806, 252, 960, 252, [[0, '#2a4a5a'], [0.7, '#22404f'], [1, '#142a38']]);
+  c.beginPath();
+  c.moveTo(810, 402); c.quadraticCurveTo(802, 330, 810, 262);
+  c.quadraticCurveTo(883, 248, 956, 262);
+  c.quadraticCurveTo(962, 330, 958, 402); c.closePath(); c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(210,230,235,0.10)'; c.lineWidth = 2;
+  for (let yy = 286; yy < 402; yy += 28) { c.beginPath(); c.moveTo(800, yy); c.quadraticCurveTo(883, yy + 8, 966, yy); c.stroke(); }
+  for (let sx = 828; sx < 956; sx += 32) { c.beginPath(); c.moveTo(sx, 254); c.quadraticCurveTo(sx - 4, 330, sx, 402); c.stroke(); }
+  c.restore();
+  vine(c, 816, 280, 104, 55);
+  // dome: smooth curve, panel ribs, brass rim
+  c.fillStyle = grad(c, 806, 176, 960, 262, [[0, '#3d7a84'], [0.55, '#2e5a6b'], [1, '#1a3644']]);
+  c.beginPath();
+  c.moveTo(804, 262);
+  c.bezierCurveTo(812, 196, 846, 172, 883, 170);
+  c.bezierCurveTo(920, 172, 954, 196, 962, 262);
+  c.quadraticCurveTo(883, 248, 804, 262);
+  c.closePath(); c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(12,30,40,0.45)'; c.lineWidth = 3;
+  for (let i = -3; i <= 3; i++) {
+    c.beginPath(); c.moveTo(883 + i * 9, 172);
+    c.quadraticCurveTo(883 + i * 26, 214, 883 + i * 27, 262); c.stroke();
+  }
+  c.strokeStyle = 'rgba(190,235,230,0.20)'; c.lineWidth = 2.4;
+  [206, 232].forEach(yy => { c.beginPath(); c.moveTo(804, yy + 14); c.quadraticCurveTo(883, yy - 12, 962, yy + 14); c.stroke(); });
+  c.fillStyle = 'rgba(255,190,120,0.16)';
+  c.beginPath(); c.ellipse(848, 206, 44, 20, -0.6, 0, 7); c.fill();
+  c.restore();
+  // open slit + telescope silhouette reaching for the sky
+  c.fillStyle = '#0a1a28';
+  c.beginPath(); c.moveTo(872, 262); c.quadraticCurveTo(876, 206, 883, 168);
+  c.quadraticCurveTo(892, 206, 896, 262); c.closePath(); c.fill();
+  c.save(); c.translate(884, 238); c.rotate(-0.72);
+  c.fillStyle = grad(c, 0, -11, 0, 11, [[0, '#e8c86a'], [0.55, '#c9a13c'], [1, '#7a5a22']]);
+  c.beginPath(); c.moveTo(-34, -8); c.lineTo(58, -13); c.quadraticCurveTo(66, 0, 58, 13); c.lineTo(-34, 8);
+  c.quadraticCurveTo(-40, 0, -34, -8); c.closePath(); c.fill();
+  circ(c, 60, 0, 9, '#a8d4e8'); circ(c, 57, -3, 3.4, 'rgba(255,255,255,0.9)');
+  c.fillStyle = '#6b4a1a'; rr(c, 34, -14, 10, 28, 3); c.fill(); rr(c, -6, -12, 8, 24, 3); c.fill();
+  c.restore();
+  glow(c, 884, 196, 40, 'rgba(255,225,170,0.8)', 0.35);
+  line(c, 800, 262, 966, 262, '#c9a13c', 5);
+  circ(c, 883, 164, 5, '#c9a13c'); line(c, 883, 170, 883, 158, '#c9a13c', 3);
   litWindow(c, 846, 300, 30, 44); litWindow(c, 902, 300, 30, 44, '#ffb066');
   // canal water right-centre, stone quay left
   water(c, 392, t, 37);
@@ -380,9 +844,25 @@ function sceneMarket(c, t, s) {
   c.restore();
   circ(c, cx, cy, 11, '#4a3420'); circ(c, cx + 42, cy, 8, '#b5452f');
   if (!s.flags.crankClean && !s.flags.gateRaised) { const r = rng(9); for (let i = 0; i < 12; i++) circ(c, cx - 44 + r() * 88, cy - 44 + r() * 88, 3 + r() * 5, 'rgba(160,90,50,0.8)'); }
-  // Tam's stall: striped awning, crates, soup pot, lanterns
+  // Tam's stall: curved striped awning with scalloped edge, crates, soup pot
   c.fillStyle = '#5a3f2a'; c.fillRect(66, 300, 14, 158); c.fillRect(282, 300, 14, 158);
-  for (let i = 0; i < 7; i++) poly(c, [[52 + i * 38, 300], [90 + i * 38, 300], [104 + i * 38, 238], [72 + i * 38, 238]], i % 2 ? '#f4e3c1' : '#c9503f');
+  line(c, 73, 330, 40, 300, '#4a3420', 6); line(c, 289, 330, 322, 300, '#4a3420', 6);
+  for (let i = 0; i < 7; i++) {
+    const ax = 48 + i * 38;
+    c.fillStyle = i % 2 ? '#f4e3c1' : '#c9503f';
+    c.beginPath();
+    c.moveTo(ax, 302);
+    c.quadraticCurveTo(ax + 14, 268, ax + 24, 240);
+    c.lineTo(ax + 58, 240);
+    c.quadraticCurveTo(ax + 44, 272, ax + 40, 302);
+    c.quadraticCurveTo(ax + 20, 314 + Math.sin(t * 3 + i) * 2, ax, 302);
+    c.closePath(); c.fill();
+    c.fillStyle = 'rgba(90,40,30,0.18)';
+    c.beginPath(); c.moveTo(ax + 30, 240); c.lineTo(ax + 58, 240);
+    c.quadraticCurveTo(ax + 44, 272, ax + 40, 302); c.quadraticCurveTo(ax + 34, 306, ax + 30, 302);
+    c.closePath(); c.fill();
+  }
+  line(c, 66, 240, 330, 240, '#7a4a30', 6);
   c.fillStyle = '#6b4630'; rr(c, 58, 392, 252, 20, 4); c.fill(); c.fillRect(74, 412, 16, 48); c.fillRect(272, 412, 16, 48);
   circ(c, 118, 376, 24, '#3d4a52'); c.fillStyle = '#e8873a'; c.beginPath(); c.ellipse(118, 362, 22, 8, 0, 0, 7); c.fill();
   c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 3;
@@ -418,6 +898,15 @@ function sceneObservatory(c, t, s) {
   c.strokeStyle = '#0a1824'; c.lineWidth = 12; c.beginPath();
   c.moveTo(300, 330); c.lineTo(300, 170); c.quadraticCurveTo(480, 6, 660, 170); c.lineTo(660, 330); c.stroke();
   line(c, 480, 44, 480, 330, '#0a1824', 7); line(c, 300, 220, 660, 220, '#0a1824', 6);
+  // dome ribs sweeping over the window + hanging star lanterns
+  c.strokeStyle = 'rgba(201,161,60,0.28)'; c.lineWidth = 3.4;
+  [0.55, 0.8, 1.08].forEach(k => {
+    c.beginPath(); c.moveTo(480 - 190 * k, 330);
+    c.quadraticCurveTo(480, 330 - 330 * k, 480 + 190 * k, 330); c.stroke();
+  });
+  hangingLantern(c, 352, 96, t); hangingLantern(c, 612, 84, t + 2);
+  // ivy creeping in around the arch stones
+  vine(c, 306, 180, 130, 91); vine(c, 654, 168, 110, 97);
   // stone wall texture, side windows
   const r = rng(13); c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 2;
   for (let y = 40; y < 448; y += 46) { c.beginPath(); c.moveTo(0, y); c.lineTo(296, y); c.moveTo(664, y); c.lineTo(W, y); c.stroke(); }
@@ -464,16 +953,128 @@ function sceneObservatory(c, t, s) {
     for (let k = 0; k < 10; k++) { const aa = k * Math.PI / 5 - Math.PI / 2, rad = k % 2 ? 5 : 12; const px = x + Math.cos(aa) * rad, py = y + Math.sin(aa) * rad; k ? c.lineTo(px, py) : c.moveTo(px, py); }
     c.closePath(); c.fill();
   }
-  // grand telescope, right
-  c.save(); c.translate(742, 330); c.rotate(-0.62);
-  const tube = grad(c, 0, -26, 0, 26, [[0, '#c9a13c'], [0.5, '#e8c86a'], [1, '#8a6a2a']]);
-  c.fillStyle = tube; rr(c, -30, -25, 218, 50, 22); c.fill();
-  c.fillStyle = '#6b4a1a'; rr(c, 150, -29, 26, 58, 8); c.fill(); rr(c, 52, -29, 16, 58, 6); c.fill();
-  circ(c, 188, 0, 17, '#8fc3d8'); c.strokeStyle = '#6b4a1a'; c.lineWidth = 5; c.beginPath(); c.arc(188, 0, 17, 0, 7); c.stroke(); circ(c, 182, -6, 6, 'rgba(255,255,255,0.85)');
-  c.fillStyle = '#4a3420'; rr(c, -52, -11, 26, 22, 6); c.fill();
+  // grand telescope, right: tapered brass tube, finder scope, equatorial
+  // fork mount, splayed tripod — drawn to feel heavy, old and loved.
+  // soft shadow pool + rug under the mount
+  c.fillStyle = 'rgba(6,14,20,0.45)';
+  c.beginPath(); c.ellipse(752, 462, 118, 15, 0, 0, 7); c.fill();
+  c.fillStyle = '#5a3444';
+  c.beginPath(); c.ellipse(752, 458, 104, 13, 0, 0, 7); c.fill();
+  c.strokeStyle = '#c9a13c'; c.lineWidth = 2.4;
+  c.beginPath(); c.ellipse(752, 458, 88, 10, 0, 0, 7); c.stroke();
+  // tripod: curved splayed legs with brass feet + spreader chains
+  const mountX = 742, mountY = 336;
+  [[668, 458], [752, 462], [830, 456]].forEach(([fx, fy], i) => {
+    c.strokeStyle = '#2e2015'; c.lineWidth = 15; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(mountX, mountY + 8);
+    c.quadraticCurveTo((mountX + fx) / 2 + (i - 1) * 10, (mountY + fy) / 2, fx, fy - 6); c.stroke();
+    c.strokeStyle = '#5a4232'; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(mountX, mountY + 8);
+    c.quadraticCurveTo((mountX + fx) / 2 + (i - 1) * 10 - 3, (mountY + fy) / 2, fx - 2, fy - 8); c.stroke();
+    c.fillStyle = '#c9a13c'; c.beginPath(); c.ellipse(fx, fy, 13, 6, 0, 0, 7); c.fill();
+  });
+  c.strokeStyle = 'rgba(201,161,60,0.65)'; c.lineWidth = 2.4;
+  c.beginPath(); c.moveTo(692, 420); c.quadraticCurveTo(752, 438, 806, 418); c.stroke();
+  // equatorial head: curved fork arms cradling the tube, counterweight shaft
+  c.fillStyle = grad(c, 706, 300, 778, 372, [[0, '#4a5a66'], [1, '#22303c']]);
+  c.beginPath();
+  c.moveTo(714, 372); c.quadraticCurveTo(706, 322, 728, 300);
+  c.lineTo(756, 300); c.quadraticCurveTo(778, 322, 770, 372);
+  c.quadraticCurveTo(742, 384, 714, 372); c.closePath(); c.fill();
+  circ(c, mountX, mountY, 17, '#33424e');
+  c.strokeStyle = '#c9a13c'; c.lineWidth = 3.4;
+  c.beginPath(); c.arc(mountX, mountY, 17, 0, 7); c.stroke();
+  circ(c, mountX, mountY, 6, '#c9a13c');
+  // setting circles with tick marks
+  c.strokeStyle = 'rgba(232,200,106,0.8)'; c.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    line(c, mountX + Math.cos(a) * 20, mountY + Math.sin(a) * 20,
+         mountX + Math.cos(a) * 25, mountY + Math.sin(a) * 25, 'rgba(232,200,106,0.8)', 2);
+  }
+  // slow-motion knobs + hanging chain
+  circ(c, 712, 366, 9, '#8a6a2a'); circ(c, 712, 366, 4, '#e8c86a');
+  c.strokeStyle = 'rgba(201,161,60,0.7)'; c.lineWidth = 2.2; c.setLineDash([4, 4]);
+  c.beginPath(); c.moveTo(712, 374); c.quadraticCurveTo(700, 410, 716, 438); c.stroke(); c.setLineDash([]);
+  // tube assembly, angled up toward the Heron
+  c.save(); c.translate(mountX, mountY - 6); c.rotate(-0.60);
+  // counterweight shaft + weights (below pivot)
+  line(c, -6, 10, -58, 66, '#33424e', 7);
+  c.fillStyle = '#22303c';
+  c.beginPath(); c.ellipse(-52, 58, 15, 11, 0.7, 0, 7); c.fill();
+  c.beginPath(); c.ellipse(-62, 72, 12, 9, 0.7, 0, 7); c.fill();
+  c.strokeStyle = '#c9a13c'; c.lineWidth = 2.4;
+  c.beginPath(); c.ellipse(-52, 58, 15, 11, 0.7, 0, 7); c.stroke();
+  // main tube: gently tapered, curved silhouette, brass gradient
+  const tubeG = grad(c, 0, -30, 0, 30, [[0, '#f0d488'], [0.32, '#e0b85a'], [0.62, '#c9a13c'], [1, '#7a5a22']]);
+  c.fillStyle = tubeG;
+  c.beginPath();
+  c.moveTo(-64, -17);
+  c.quadraticCurveTo(60, -27, 196, -31);
+  c.quadraticCurveTo(214, -30, 214, 0);
+  c.quadraticCurveTo(214, 30, 196, 31);
+  c.quadraticCurveTo(60, 27, -64, 17);
+  c.quadraticCurveTo(-76, 0, -64, -17);
+  c.closePath(); c.fill();
+  // polished highlight band + engraved star chart line along the tube
+  c.save(); c.clip();
+  c.fillStyle = 'rgba(255,246,214,0.5)';
+  c.beginPath(); c.ellipse(70, -17, 128, 8, -0.02, 0, 7); c.fill();
+  c.fillStyle = 'rgba(90,58,20,0.35)';
+  c.beginPath(); c.ellipse(70, 22, 130, 9, 0, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(90,58,20,0.55)'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(-40, 8); c.quadraticCurveTo(70, 2, 180, 8); c.stroke();
+  [[-16, 6], [38, 2], [92, 5], [146, 3]].forEach(([x, y]) => circ(c, x, y, 2.6, 'rgba(90,58,20,0.7)'));
   c.restore();
-  line(c, 742, 344, 706, 458, '#3d2c20', 11); line(c, 742, 344, 786, 458, '#3d2c20', 11); line(c, 742, 344, 744, 458, '#2c1f14', 9);
-  circ(c, 742, 340, 14, '#5a4232');
+  // reinforcing rings with rivets
+  [[-44, 19], [38, 26], [118, 29], [176, 32]].forEach(([rx, rh]) => {
+    c.fillStyle = grad(c, rx, -rh, rx, rh, [[0, '#8a6a2a'], [0.5, '#c9a13c'], [1, '#5e451a']]);
+    rr(c, rx - 8, -rh, 16, rh * 2, 6); c.fill();
+    circ(c, rx, -rh + 8, 2.6, '#f0d488'); circ(c, rx, rh - 8, 2.6, '#5e451a');
+  });
+  // objective cell + glass lens with star glint
+  c.fillStyle = grad(c, 196, -34, 196, 34, [[0, '#8a6a2a'], [0.5, '#6b4a1a'], [1, '#3d2a10']]);
+  rr(c, 196, -34, 26, 68, 10); c.fill();
+  const lensG = c.createRadialGradient(214, -8, 2, 216, 0, 26);
+  lensG.addColorStop(0, '#eaf7ff'); lensG.addColorStop(0.45, '#8fc3d8'); lensG.addColorStop(1, '#2a5a7a');
+  c.fillStyle = lensG;
+  c.beginPath(); c.ellipse(218, 0, 11, 27, 0, 0, 7); c.fill();
+  c.strokeStyle = '#f0d488'; c.lineWidth = 3;
+  c.beginPath(); c.ellipse(218, 0, 11, 27, 0, 0, 7); c.stroke();
+  circ(c, 214, -12, 4.4, 'rgba(255,255,255,0.95)');
+  c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2;
+  line(c, 214, -20, 214, -4, 'rgba(255,255,255,0.8)', 2);
+  line(c, 207, -12, 221, -12, 'rgba(255,255,255,0.8)', 2);
+  // dew shield lip
+  c.fillStyle = '#4a3420';
+  c.beginPath(); c.moveTo(222, -36); c.quadraticCurveTo(238, -30, 238, 0);
+  c.quadraticCurveTo(238, 30, 222, 36); c.lineTo(222, 28);
+  c.quadraticCurveTo(231, 20, 231, 0); c.quadraticCurveTo(231, -20, 222, -28);
+  c.closePath(); c.fill();
+  // finder scope riding on top
+  c.fillStyle = grad(c, 30, -52, 30, -34, [[0, '#e8c86a'], [1, '#8a6a2a']]);
+  c.beginPath(); c.moveTo(28, -40); c.lineTo(128, -46); c.quadraticCurveTo(136, -43, 128, -36);
+  c.lineTo(28, -33); c.quadraticCurveTo(22, -37, 28, -40); c.closePath(); c.fill();
+  circ(c, 131, -41, 5, '#a8d4e8');
+  line(c, 48, -34, 48, -24, '#6b4a1a', 5); line(c, 108, -36, 108, -27, '#6b4a1a', 5);
+  // eyepiece diagonal + focuser knobs
+  c.fillStyle = '#33424e'; rr(c, -84, -10, 22, 20, 6); c.fill();
+  c.fillStyle = '#1c2a34'; rr(c, -98, -7, 16, 14, 5); c.fill();
+  circ(c, -90, 0, 4, '#8fc3d8');
+  circ(c, -52, 24, 8, '#8a6a2a'); circ(c, -52, 24, 3.4, '#e8c86a');
+  circ(c, -30, 26, 7, '#8a6a2a'); circ(c, -30, 26, 3, '#e8c86a');
+  c.restore();
+  // observer's stool + rolled star charts + lantern at its feet
+  c.fillStyle = '#5a4232'; c.beginPath(); c.ellipse(648, 428, 30, 10, 0, 0, 7); c.fill();
+  line(c, 630, 432, 622, 458, '#3d2c20', 7); line(c, 666, 432, 674, 458, '#3d2c20', 7);
+  line(c, 648, 434, 648, 458, '#2c1f14', 6);
+  c.save(); c.translate(862, 446); c.rotate(0.5);
+  c.fillStyle = '#e8dcc0'; rr(c, -7, -34, 14, 52, 6); c.fill();
+  c.strokeStyle = '#b5893c'; c.lineWidth = 2.4; c.stroke();
+  line(c, -7, -12, 7, -12, '#b5452f', 4); c.restore();
+  c.save(); c.translate(880, 450); c.rotate(0.9);
+  c.fillStyle = '#dcc9a4'; rr(c, -6, -28, 12, 44, 6); c.fill(); c.restore();
+  hangingLantern(c, 700, 402, t);
   // floor with puddles reflecting stars
   c.fillStyle = grad(c, 0, 448, 0, H, [[0, '#2c4450'], [1, '#16262f']]); c.fillRect(0, 448, W, H - 448);
   line(c, 0, 450, W, 450, 'rgba(255,210,140,0.25)', 3);
@@ -517,11 +1118,26 @@ function sceneLighthouse(c, t, s) {
   line(c, 0, 392, 360, 392, '#101e28', 6); line(c, 620, 392, W, 392, '#101e28', 6);
   for (let x = 18; x < 360; x += 44) line(c, x, 392, x, 448, '#101e28', 5);
   for (let x = 638; x < W; x += 44) line(c, x, 392, x, 448, '#101e28', 5);
-  // lamp housing centre (hotspot 400..570, 120..360)
-  c.fillStyle = '#22404f'; rr(c, 432, 356, 116, 96, 6); c.fill();
-  c.fillStyle = '#2e5a6b'; c.fillRect(432, 356, 116, 16);
-  c.fillStyle = '#182f3e'; rr(c, 466, 388, 48, 64, 20); c.fill(); circ(c, 504, 424, 4, '#f2c445');
+  // lamp housing centre (hotspot 400..570, 120..360): curved stone drum
+  c.fillStyle = grad(c, 432, 356, 548, 356, [[0, '#2c5064'], [0.65, '#22404f'], [1, '#142a38']]);
+  c.beginPath();
+  c.moveTo(436, 452); c.quadraticCurveTo(428, 402, 434, 362);
+  c.quadraticCurveTo(490, 348, 546, 362);
+  c.quadraticCurveTo(552, 402, 544, 452); c.closePath(); c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(210,230,235,0.12)'; c.lineWidth = 2;
+  [384, 410, 434].forEach(yy => { c.beginPath(); c.moveTo(428, yy); c.quadraticCurveTo(490, yy + 7, 552, yy); c.stroke(); });
+  c.restore();
+  c.fillStyle = '#2e5a6b';
+  c.beginPath(); c.moveTo(428, 366); c.quadraticCurveTo(490, 348, 552, 366);
+  c.quadraticCurveTo(490, 376, 428, 366); c.closePath(); c.fill();
+  c.fillStyle = '#182f3e';
+  c.beginPath(); c.moveTo(466, 452); c.lineTo(466, 404);
+  c.quadraticCurveTo(490, 382, 514, 404); c.lineTo(514, 452); c.closePath(); c.fill();
+  c.strokeStyle = '#0e2230'; c.lineWidth = 3.4; c.stroke();
+  circ(c, 504, 424, 4, '#f2c445');
   [442, 538].forEach(x => [380, 410, 440].forEach(y => circ(c, x, y, 3, '#c9a13c')));
+  vine(c, 540, 366, 76, 103);
   const lit = s.ending, hasLens = s.flags.lensInstalled;
   if (lit) {
     const sweep = s.endingChoice === 'flash' ? (Math.sin(t * 2.4) > 0.25 ? 1 : 0.12) : 1;
@@ -548,8 +1164,28 @@ function sceneLighthouse(c, t, s) {
   }
   c.strokeStyle = '#101e28'; c.lineWidth = 8; rr(c, 428, 168, 124, 190, 10); c.stroke();
   line(c, 490, 168, 490, 358, '#101e28', 6);
-  poly(c, [[408, 172], [572, 172], [522, 104], [458, 104]], '#8a3b2e');
-  circ(c, 490, 96, 10, '#c9a13c'); line(c, 490, 104, 490, 86, '#101e28', 5);
+  // domed copper roof with ribs, finial and weathervane
+  c.fillStyle = grad(c, 408, 96, 408, 176, [[0, '#b55a44'], [0.6, '#8a3b2e'], [1, '#5e281e']]);
+  c.beginPath();
+  c.moveTo(402, 176);
+  c.bezierCurveTo(414, 124, 448, 100, 490, 98);
+  c.bezierCurveTo(532, 100, 566, 124, 578, 176);
+  c.quadraticCurveTo(490, 162, 402, 176);
+  c.closePath(); c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(40,16,12,0.45)'; c.lineWidth = 3;
+  for (let i = -3; i <= 3; i++) {
+    c.beginPath(); c.moveTo(490 + i * 8, 100);
+    c.quadraticCurveTo(490 + i * 24, 138, 490 + i * 27, 176); c.stroke();
+  }
+  c.fillStyle = 'rgba(255,200,150,0.18)';
+  c.beginPath(); c.ellipse(452, 128, 42, 15, -0.55, 0, 7); c.fill();
+  c.restore();
+  line(c, 400, 176, 580, 176, '#c9a13c', 5);
+  circ(c, 490, 92, 9, '#c9a13c'); line(c, 490, 100, 490, 78, '#101e28', 5);
+  c.strokeStyle = '#c9a13c'; c.lineWidth = 3; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(472, 76); c.quadraticCurveTo(490, 66, 508, 74); c.stroke();
+  poly(c, [[508, 74], [518, 70], [510, 80]], '#c9a13c');
   // match tin on crate, right
   c.fillStyle = '#8a6238'; rr(c, 652, 404, 96, 52, 4); c.fill(); c.strokeStyle = '#5a3f22'; c.lineWidth = 3; c.stroke();
   line(c, 652, 430, 748, 430, '#5a3f22', 3);
