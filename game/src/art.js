@@ -6,7 +6,15 @@ const INK = '#12222e';
 
 function rng(seed) { let a = seed; return () => { a |= 0; a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function grad(c, x0, y0, x1, y1, stops) { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
-function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+let frameTime = 0; // waktu frame dari engine, bukan performance.now sendiri
+function rr(c, x, y, w, h, r) {
+  c.beginPath();
+  if (c.roundRect) { c.roundRect(x, y, w, h, r); return; }
+  r = Math.min(r || 0, w / 2, h / 2);
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r); c.closePath();
+}
 function circ(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
 function poly(c, pts, col) { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => c.lineTo(p[0], p[1])); c.closePath(); c.fill(); }
 function line(c, x1, y1, x2, y2, col, w) { c.strokeStyle = col; c.lineWidth = w || 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
@@ -137,7 +145,7 @@ function house(c, x, y, w, h, wall, roof) {
   c.fillStyle = '#5a4038';
   c.beginPath(); c.moveTo(chX, y - h * 0.16); c.lineTo(chX + 3, peakY + 16); c.lineTo(chX + 21, peakY + 12); c.lineTo(chX + 22, y - h * 0.1); c.closePath(); c.fill();
   c.fillStyle = '#3d2a24'; rr(c, chX - 1, peakY + 6, 27, 9, 3); c.fill();
-  smoke(c, chX + 12, peakY + 2, performance.now() / 1000, x * 0.01);
+  smoke(c, chX + 12, peakY + 2, frameTime, x * 0.01);
   // sagging roof: curved slopes, deep overhang, shingle arcs, ridge cap
   c.fillStyle = grad(c, x, peakY, x, y + 14, [[0, roof], [1, 'rgba(8,16,24,0.65)']]);
   c.beginPath();
@@ -519,6 +527,53 @@ function drawCat(c, x, y, t, fed) {
   line(c, -42, -29, -56, -32, 'rgba(255,255,255,0.65)', 1.3);
   line(c, -42, -26, -55, -23, 'rgba(255,255,255,0.65)', 1.3);
   line(c, -19, -29, -7, -32, 'rgba(255,255,255,0.5)', 1.3);
+  c.restore();
+}
+
+
+// Penanda Biscuit (arahan user): HANYA outline badan rapi, tanpa glow, tanpa kotak.
+// Outline siluet Biscuit di posisi gambarnya drawCat(c, 378, 458).
+// Jalurnya mengikuti bentuk persis drawCat: telinga runcing, kepala,
+// punggung melengkung, haunch, perut/kaki depan, dada, pipi; ekor
+// digambar ulang di atas garis emas yang lebih lebar supaya tepinya
+// ber-outline mengikuti lengkung ekor yang berayun (tail sama persis).
+export function drawCatOutline(c, t) {
+  const tail = Math.sin(t * 2.4) * 8;
+  c.save();
+  c.translate(378, 458);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  c.shadowColor = 'rgba(255,205,110,0.85)'; c.shadowBlur = 7;
+  // ekor: garis emas lebar, lalu bulu ekor digambar ulang di tengahnya
+  c.strokeStyle = 'rgba(255,220,140,0.95)'; c.lineWidth = 11.5;
+  c.beginPath(); c.moveTo(30, -11);
+  c.quadraticCurveTo(46, -14, 47 + tail, -34);
+  c.quadraticCurveTo(47 + tail, -42, 43 + tail, -47); c.stroke();
+  c.shadowBlur = 0;
+  c.strokeStyle = '#3a3f4a'; c.lineWidth = 8;
+  c.beginPath(); c.moveTo(24, -10);
+  c.quadraticCurveTo(46, -14, 47 + tail, -34); c.stroke();
+  c.lineWidth = 5.5;
+  c.beginPath(); c.moveTo(47 + tail, -34);
+  c.quadraticCurveTo(47 + tail, -42, 43 + tail, -47); c.stroke();
+  circ(c, 43 + tail, -47, 3.4, '#6a7282');
+  // siluet kepala + badan
+  c.strokeStyle = 'rgba(255,220,140,0.95)'; c.lineWidth = 2.2;
+  c.shadowColor = 'rgba(255,205,110,0.85)'; c.shadowBlur = 7;
+  c.beginPath();
+  c.moveTo(-47, -33);                                   // moncong kiri
+  c.bezierCurveTo(-48, -40, -46, -45, -44, -48);        // pipi kiri naik
+  c.lineTo(-42, -61);                                   // telinga kiri
+  c.lineTo(-33, -51);
+  c.quadraticCurveTo(-30, -53, -27, -52);               // dahi
+  c.lineTo(-19, -62);                                   // telinga kanan
+  c.lineTo(-15, -48);
+  c.bezierCurveTo(-12, -46, -11, -44, -9, -43);         // leher ke punggung
+  c.bezierCurveTo(4, -47, 18, -45, 28, -35);            // punggung
+  c.bezierCurveTo(37, -27, 38, -13, 29, -4);            // haunch kanan
+  c.bezierCurveTo(12, 2, -16, 2, -31, -4);              // perut + kaki depan
+  c.bezierCurveTo(-38, -5, -40, -12, -38, -18);         // dada kiri
+  c.bezierCurveTo(-43, -21, -46, -26, -47, -33);        // rahang ke moncong
+  c.closePath(); c.stroke();
   c.restore();
 }
 
@@ -1202,6 +1257,7 @@ function sceneLighthouse(c, t, s) {
 }
 
 export function drawScene(c, scene, t, s) {
+  frameTime = t;
   if (scene === 'pier') scenePier(c, t, s);
   else if (scene === 'workshop') sceneWorkshop(c, t, s);
   else if (scene === 'market') sceneMarket(c, t, s);
@@ -1209,7 +1265,7 @@ export function drawScene(c, scene, t, s) {
   else sceneLighthouse(c, t, s);
   // soft vignette for a painted feel
   const v = c.createRadialGradient(480, 258, 330, 480, 270, 640);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(4,12,20,0.42)');
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(4,12,20,0.30)');
   c.fillStyle = v; c.fillRect(0, 0, W, H);
 }
 

@@ -1,7 +1,7 @@
 // Generative WebAudio: harbour ambience, a slow music-box waltz, and SFX.
 // Everything is synthesised — no audio files, nothing fetched.
 
-let ctx = null, master = null, muted = false, musicTimer = null, step = 0;
+let ctx = null, master = null, muted = false, musicTimer = null, step = 0, noiseBuf = null;
 
 export function setMuted(m) {
   muted = m;
@@ -20,14 +20,17 @@ function tone(freq, t0, dur, type, gain, slideTo) {
 }
 
 function noise(t0, dur, gain, freq) {
-  const len = Math.floor(ctx.sampleRate * dur);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-  const src = ctx.createBufferSource(); src.buffer = buf;
+  // Buffer noise 1 detik dibuat sekali lalu dipakai ulang (dulu dibuat tiap efek).
+  if (!noiseBuf) {
+    const len = ctx.sampleRate;
+    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  }
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf;
   const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
   const g = ctx.createGain(); g.gain.value = gain;
-  src.connect(f).connect(g).connect(master); src.start(t0);
+  src.connect(f).connect(g).connect(master); src.start(t0); src.stop(t0 + dur + 0.05);
 }
 
 // A gentle 3/4 music-box loop in D major, plus a soft harbour wash.
@@ -51,7 +54,7 @@ export function startAudio() {
   lfo.connect(lg).connect(wg.gain);
   wash.connect(wf).connect(wg).connect(master); wash.start(); lfo.start();
   musicTimer = setInterval(() => {
-    if (!ctx || muted) return;
+    if (!ctx || muted || document.hidden) return; // tab tersembunyi: jangan bangun
     const t = ctx.currentTime + 0.05, note = MELODY[step % MELODY.length];
     if (note) { tone(note, t, 1.1, 'sine', 0.055); tone(note * 2, t, 0.4, 'sine', 0.012); }
     if (step % 6 === 0) { const b = BASS[(step / 6 | 0) % BASS.length]; if (b) tone(b, t, 2.4, 'triangle', 0.05); }

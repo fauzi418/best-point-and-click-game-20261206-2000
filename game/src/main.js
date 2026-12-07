@@ -1,9 +1,23 @@
 // Engine & UI for Pippa and the Sunken Observatory.
 // Rendering lives in art.js, story/puzzle rules in story.js, sound in audio.js.
 import { ITEMS, SCENES, HOTSPOTS, INTRO, STAR_NAMES, createState, interact, choose, combine, puzzleClick, objective, nextHint, endingText } from './story.js';
-import { drawScene, drawPippa, drawMarker, drawItemIcon, W, H } from './art.js';
+import { drawScene, drawPippa, drawMarker, drawItemIcon, drawCatOutline, W, H } from './art.js';
 import { startAudio, sfx, setMuted, isMuted } from './audio.js';
 
+// Fallback browser lama: roundRect/ellipse tidak selalu tersedia.
+if (typeof CanvasRenderingContext2D !== 'undefined') {
+  const P = CanvasRenderingContext2D.prototype;
+  if (!P.roundRect) P.roundRect = function (x, y, w, h, r) {
+    r = Math.min(r || 0, w / 2, h / 2);
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
+  if (!P.ellipse) P.ellipse = function (x, y, rx, ry, rot, a0, a1) {
+    this.save(); this.translate(x, y); this.rotate(rot || 0); this.scale(1, ry / rx);
+    this.arc(0, 0, rx, a0, a1); this.restore();
+  };
+}
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const SAVE_KEY = 'pippa-sunken-observatory-save-v1';
@@ -18,20 +32,53 @@ let verb = 'use', selectedItem = null;
 let dialogueQueue = [], dialogueChoices = null, afterDialogue = null;
 let fade = 0, fadeDir = 0, pendingScene = null;
 let shotTime = null, stepTimer = 0;
+let pendingDialogues = [], iconCache = new Map(), lastRenderTs = 0;
+let catNameUntil = 0; // nama Biscuit hanya muncul saat Pippa memegang/berinteraksi dengan kucing
 
 const sceneHotspots = () => HOTSPOTS.filter(h => h.scene === state.scene);
 const clampX = (x) => Math.max(SCENES[state.scene].minX, Math.min(SCENES[state.scene].maxX, x));
 
 function save() {
   if (shot) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state, x: pippa.x })); } catch (e) { /* private mode */ }
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 2, state, x: pippa.x, verb, selectedItem, muted: isMuted(),
+    }));
+  } catch (e) { /* private mode */ }
+}
+// Save lama/rusak tidak boleh bikin crash: validasi + sanitasi ke state segar.
+function sanitizeSave(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.state || typeof raw.state !== 'object') return null;
+  const base = createState(), st = raw.state;
+  if (!SCENES[st.scene]) st.scene = base.scene;
+  st.inventory = Array.isArray(st.inventory) ? st.inventory.filter(id => ITEMS[id]) : base.inventory;
+  if (!st.inventory.length) st.inventory = ['notebook'];
+  st.flags = st.flags && typeof st.flags === 'object' ? st.flags : {};
+  st.talked = st.talked && typeof st.talked === 'object' ? st.talked : {};
+  st.secrets = Array.isArray(st.secrets) ? st.secrets.filter(x => typeof x === 'string') : [];
+  st.hintsUsed = Number.isFinite(st.hintsUsed) ? Math.max(0, st.hintsUsed | 0) : 0;
+  st.startedAt = Number.isFinite(st.startedAt) ? st.startedAt : Date.now();
+  st.ending = !!st.ending;
+  st.endingChoice = ['steady', 'flash'].includes(st.endingChoice) ? st.endingChoice : null;
+  const prog = st.puzzle && Array.isArray(st.puzzle.progress) ? st.puzzle.progress : [];
+  st.puzzle = { open: false, progress: prog.filter(id => STAR_NAMES[id]) };
+  const x = Number.isFinite(raw.x) ? Math.max(0, Math.min(W, raw.x)) : 430;
+  return {
+    state: st, x,
+    verb: ['look', 'talk', 'use', 'take'].includes(raw.verb) ? raw.verb : 'use',
+    selectedItem: st.inventory.includes(raw.selectedItem) ? raw.selectedItem : null,
+    muted: !!raw.muted,
+  };
 }
 function loadSave() {
-  try { const raw = localStorage.getItem(SAVE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  try { const raw = localStorage.getItem(SAVE_KEY); return raw ? sanitizeSave(JSON.parse(raw)) : null; } catch (e) { return null; }
 }
+const uiBusy = () => mode !== 'play' || fadeDir !== 0 || !$('dialogue').hidden ||
+  !$('panel').hidden || !$('puzzle').hidden;
 
 // ---------- dialogue ----------
 function showLines(lines, choices, after) {
+  if (!$('dialogue').hidden) { pendingDialogues.push({ lines, choices, after }); return; }
   dialogueQueue = (lines || []).slice();
   dialogueChoices = choices || null;
   afterDialogue = after || null;
@@ -67,14 +114,25 @@ function nextLine() {
   }
   finishDialogue();
 }
+function showCatName() {
+  const h = HOTSPOTS.find(x => x.id === 'cat'); if (!h) return;
+  const label = $('hoverLabel');
+  label.hidden = false; label.textContent = 'Biscuit';
+  label.style.left = (h.x + h.w / 2) / W * 100 + '%';
+  label.style.top = h.y / H * 100 + '%';
+  catNameUntil = performance.now() + 4000;
+}
 function finishDialogue() {
   $('dialogue').hidden = true;
+  if (performance.now() > catNameUntil) $('hoverLabel').hidden = true;
   const after = afterDialogue; afterDialogue = null;
   refreshUI(); save();
   if (after) after();
+  const next = pendingDialogues.shift();
+  if (next) showLines(next.lines, next.choices, next.after);
 }
 function advanceDialogue() {
-  if ($('dialogue').hidden || dialogueChoices && !$('choices').children.length === false && dialogueQueue.length === 0 && $('choices').children.length) return;
+  if ($('dialogue').hidden) return;
   if ($('choices').children.length && !dialogueQueue.length) return; // must pick a choice
   sfx('click'); nextLine();
 }
@@ -96,6 +154,9 @@ function applyResult(res) {
 }
 
 function goToScene(scene) {
+  if (!SCENES[scene] || fadeDir !== 0 || scene === state.scene) return;
+  hideVerbMenu(); hover = null; $('hoverLabel').hidden = true;
+  pippa.targetX = null; pippa.pending = null;
   pendingScene = scene; fadeDir = 1;
 }
 function arriveScene(scene) {
@@ -114,15 +175,22 @@ function refreshUI() {
   $('objText').textContent = objective(state);
   const inv = $('inventory'); inv.innerHTML = '';
   state.inventory.forEach((id, i) => {
-    const slot = document.createElement('div');
+    const slot = document.createElement('button');
+    slot.type = 'button';
     slot.className = 'slot' + (selectedItem === id ? ' selected' : '');
     slot.title = ITEMS[id].name;
-    const cv = document.createElement('canvas'); cv.width = 112; cv.height = 112;
-    drawItemIcon(cv.getContext('2d'), id, 56, 56, 96);
+    slot.setAttribute('aria-label', ITEMS[id].name);
+    slot.setAttribute('aria-pressed', selectedItem === id ? 'true' : 'false');
+    let cv = iconCache.get(id);
+    if (!cv) {
+      cv = document.createElement('canvas'); cv.width = 112; cv.height = 112;
+      drawItemIcon(cv.getContext('2d'), id, 56, 56, 96);
+      iconCache.set(id, cv);
+    } else cv = cv.cloneNode(false), cv.getContext('2d').drawImage(iconCache.get(id), 0, 0);
     const key = document.createElement('span'); key.className = 'key'; key.textContent = i + 1;
     slot.append(cv, key);
     slot.addEventListener('click', (e) => { e.stopPropagation(); clickItem(id); });
-    slot.addEventListener('contextmenu', (e) => { e.preventDefault(); showLines([{ who: ITEMS[id].name, text: ITEMS[id].desc }]); });
+    slot.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!uiBusy()) showLines([{ who: ITEMS[id].name, text: ITEMS[id].desc }]); });
     inv.appendChild(slot);
   });
   $('selectedItem').textContent = selectedItem
@@ -131,21 +199,27 @@ function refreshUI() {
   document.querySelectorAll('#verbs button').forEach(b => b.classList.toggle('active', b.dataset.verb === verb));
 }
 function clickItem(id) {
+  if (uiBusy()) return;
   startAudio(); sfx('click');
   if (selectedItem && selectedItem !== id) {
-    const a = selectedItem; selectedItem = null;
-    applyResult(combine(state, a, id)); refreshUI(); return;
+    const a = selectedItem;
+    const before = state.inventory.slice();
+    const res = combine(state, a, id);
+    const success = before.some(x => !state.inventory.includes(x));
+    if (success) selectedItem = null; // gagal combine: pilihan tetap, tidak hilang
+    applyResult(res); refreshUI(); return;
   }
   if (id === 'notebook' && selectedItem === id) { selectedItem = null; openJournal(); refreshUI(); return; }
   selectedItem = selectedItem === id ? null : id;
   refreshUI();
 }
 document.querySelectorAll('#verbs button').forEach(b => {
-  b.addEventListener('click', () => { verb = b.dataset.verb; sfx('click'); refreshUI(); });
+  b.addEventListener('click', () => { if (uiBusy()) return; verb = b.dataset.verb; sfx('click'); refreshUI(); save(); });
 });
 
 // ---------- panels ----------
 function openPanel(title, body, buttons) {
+  if (!$('puzzle').hidden) return;
   $('panelTitle').textContent = title;
   $('panelBody').textContent = body;
   const box = $('panelButtons'); box.innerHTML = '';
@@ -181,16 +255,17 @@ function openMenu() {
 function toggleMute() {
   setMuted(!isMuted());
   $('btnMute').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
+  save();
 }
-$('btnJournal').onclick = () => { startAudio(); openJournal(); };
-$('btnHint').onclick = () => { startAudio(); showLines([{ who: 'Pippa (thinking)', text: nextHint(state) }]); refreshUI(); };
+$('btnJournal').onclick = () => { if (uiBusy()) return; startAudio(); openJournal(); };
+$('btnHint').onclick = () => { if (uiBusy()) return; startAudio(); showLines([{ who: 'Pippa (thinking)', text: nextHint(state) }]); refreshUI(); };
 $('btnMute').onclick = () => { startAudio(); toggleMute(); };
-$('btnMenu').onclick = () => { startAudio(); openMenu(); };
+$('btnMenu').onclick = () => { if (mode !== 'play' || !$('puzzle').hidden) return; startAudio(); openMenu(); };
 
 // ---------- constellation puzzle ----------
 const STAR_POS = { beak: [16, 64], wing: [38, 26], tail: [64, 40], eye: [46, 76], reed: [80, 72], foot: [86, 24] };
 function openPuzzle() {
-  state.puzzle.open = true; state.puzzle.progress = [];
+  state.puzzle.open = true; if (!Array.isArray(state.puzzle.progress)) state.puzzle.progress = [];
   const field = $('starField'); field.innerHTML = '';
   Object.entries(STAR_POS).forEach(([id, [x, y]]) => {
     const b = document.createElement('button');
@@ -205,7 +280,7 @@ function openPuzzle() {
         const idx = Object.keys(STAR_POS).indexOf(sid);
         if (field.children[idx]) field.children[idx].classList.add('lit');
       });
-      $('puzzleProgress').textContent = state.puzzle.progress.map(sid => STAR_NAMES[sid]).join('  \u2192  ');
+      $('puzzleProgress').textContent = state.puzzle.progress.map(sid => STAR_NAMES[sid]).join('  \u2192  '); save();
       if (res.solved) { $('puzzle').hidden = true; applyResult(res); }
       else if (res.lines && res.lines.length) $('puzzleText').textContent = res.lines[0].text;
       refreshUI();
@@ -213,18 +288,23 @@ function openPuzzle() {
     field.appendChild(b);
   });
   $('puzzleText').textContent = 'Touch the brass stars in the order the clockmaker wrote: beak first, and the eye watches last.';
-  $('puzzleProgress').textContent = '';
+  $('puzzleProgress').textContent = state.puzzle.progress.map(sid => STAR_NAMES[sid]).join('  \u2192  ');
+  field.querySelectorAll('.starBtn').forEach((el, idx) => {
+    if (state.puzzle.progress.includes(Object.keys(STAR_POS)[idx])) el.classList.add('lit');
+  });
   $('puzzle').hidden = false;
 }
-$('puzzleClose').onclick = () => { state.puzzle.open = false; state.puzzle.progress = []; $('puzzle').hidden = true; sfx('click'); };
+$('puzzleClose').onclick = () => { state.puzzle.open = false; $('puzzle').hidden = true; sfx('click'); save(); };
 
 // ---------- title / ending / restart ----------
 function begin(fresh) {
   startAudio(); sfx('chime');
   if (fresh) { state = createState(); pippa.x = 430; }
   mode = 'play'; $('title').hidden = true; $('ending').hidden = true; setChrome(true);
-  selectedItem = null; verb = 'use'; refreshUI();
+  if (fresh) { selectedItem = null; verb = 'use'; }
+  refreshUI();
   if (fresh) showLines(INTRO);
+  else if (state.ending) { showEnding(); return; }
   save();
 }
 function setChrome(on) { $('topbar').style.visibility = on ? 'visible' : 'hidden'; $('inventoryBar').style.visibility = on ? 'visible' : 'hidden'; }
@@ -248,11 +328,15 @@ function showEnding() {
 $('btnBegin').onclick = () => begin(true);
 $('btnContinue').onclick = () => {
   const saved = loadSave();
-  if (saved) { state = saved.state; pippa.x = saved.x || 430; }
+  if (saved) {
+    state = saved.state; pippa.x = saved.x; verb = saved.verb;
+    selectedItem = saved.selectedItem; setMuted(saved.muted);
+    $('btnMute').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
+  }
   begin(false);
 };
 $('btnAgain').onclick = restart;
-$('btnKeepExploring').onclick = () => { $('ending').hidden = true; mode = 'play'; };
+$('btnKeepExploring').onclick = () => { $('ending').hidden = true; mode = 'play'; state.ending = null; refreshUI(); save(); };
 
 // ---------- pointer ----------
 function toScene(e) {
@@ -271,17 +355,19 @@ function walkThen(x, pending) {
   pippa.facing = pippa.targetX >= pippa.x ? 1 : -1;
 }
 function doInteract(h, useVerb, item) {
+  if (h.id === 'cat') showCatName();
   pippa.facing = (h.x + h.w / 2) >= pippa.x ? 1 : -1;
   const res = interact(state, h.id, useVerb, item);
   selectedItem = null; verb = 'use';
   applyResult(res);
 }
-canvas.addEventListener('mousemove', (e) => {
+canvas.addEventListener('pointermove', (e) => {
   if (mode !== 'play') return;
   const p = toScene(e);
   hover = hotspotAt(p);
   const label = $('hoverLabel');
-  if (hover && $('dialogue').hidden) {
+  if (hover && hover.id === 'cat') { if (performance.now() > catNameUntil) label.hidden = true; canvas.style.cursor = 'pointer'; }
+  else if (hover && $('dialogue').hidden) {
     label.hidden = false;
     label.textContent = (selectedItem ? 'Use ' + ITEMS[selectedItem].name + ' on ' : '') + hover.label;
     label.style.left = (hover.x + hover.w / 2) / W * 100 + '%';
@@ -291,7 +377,7 @@ canvas.addEventListener('mousemove', (e) => {
 });
 canvas.addEventListener('click', (e) => {
   startAudio();
-  if (mode !== 'play' || !$('panel').hidden || !$('puzzle').hidden) return;
+  if (mode !== 'play' || fadeDir !== 0 || !$('panel').hidden || !$('puzzle').hidden) return;
   hideVerbMenu();
   if (!$('dialogue').hidden) { advanceDialogue(); return; }
   const p = toScene(e), h = hotspotAt(p);
@@ -306,7 +392,7 @@ canvas.addEventListener('click', (e) => {
 });
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (mode !== 'play') return;
+  if (uiBusy()) return;
   const p = toScene(e), h = hotspotAt(p);
   if (!h) return;
   const menu = $('verbMenu');
@@ -318,11 +404,13 @@ canvas.addEventListener('contextmenu', (e) => {
     menu.appendChild(b);
   });
   const r = canvas.getBoundingClientRect();
-  menu.style.left = Math.min(86, (e.clientX - r.left) / r.width * 100) + '%';
-  menu.style.top = Math.min(62, (e.clientY - r.top) / r.height * 100) + '%';
   menu.hidden = false;
+  const mw = menu.offsetWidth / r.width * 100, mh = menu.offsetHeight / r.height * 100;
+  menu.style.left = Math.max(1, Math.min(99 - mw, (e.clientX - r.left) / r.width * 100)) + '%';
+  menu.style.top = Math.max(1, Math.min(99 - mh, (e.clientY - r.top) / r.height * 100)) + '%';
 });
 function hideVerbMenu() { $('verbMenu').hidden = true; }
+canvas.addEventListener('pointerleave', () => { hover = null; $('hoverLabel').hidden = true; });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -336,6 +424,7 @@ document.addEventListener('keydown', (e) => {
   if (mode !== 'play') return;
   const k = e.key.toLowerCase();
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); advanceDialogue(); }
+  else if (uiBusy()) return;
   else if (k === 'h') $('btnHint').click();
   else if (k === 'j') openJournal();
   else if (k === 'arrowleft' || k === 'a') walkThen(pippa.x - 150, null);
@@ -350,7 +439,7 @@ function setupShot(n) {
   const base = createState(); state = base;
   if (n === 1) {
     state.inventory = ['notebook', 'sardines']; state.flags.sardinesTaken = true; state.talked.mara = true;
-    pippa.x = 428; pippa.facing = 1; forcedHover = 'cat';
+    pippa.x = 428; pippa.facing = 1; forcedHover = 'cat'; catNameUntil = performance.now() + 60000;
     showLines([{ who: 'Mara', text: 'Feed that cat, love. He\u2019s sitting on the whole evening, I swear.' }]);
   } else if (n === 2) {
     state.scene = 'workshop'; state.inventory = ['notebook', 'brassKey', 'oilCan', 'rag', 'screwdriver'];
@@ -380,10 +469,27 @@ function setupShot(n) {
 }
 
 // ---------- main loop ----------
+// Canvas tajam di UHD/HiDPI: backing store mengikuti ukuran tampil,
+// DPR dibatasi 2 supaya tetap ringan; koordinat logis tetap 960x540.
+function fitCanvas() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width) return;
+  const scale = Math.min(2, window.devicePixelRatio || 1) * r.width / W;
+  const bw = Math.round(W * scale), bh = Math.round(H * scale);
+  if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+}
+window.addEventListener('resize', () => { fitCanvas(); hover = null; $('hoverLabel').hidden = true; hideVerbMenu(); });
 let lastTs = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
+  if (document.hidden) { lastTs = ts; return; }
+  // Ambient cukup ±30 FPS; jalan/fade tetap mulus.
+  const busy = pippa.walking || pippa.targetX != null || fadeDir !== 0;
+  if (!busy && shotTime == null && ts - lastRenderTs < 33) return;
+  lastRenderTs = ts;
   const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts;
+  fitCanvas();
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   const t = shotTime != null ? shotTime : ts / 1000;
   // walking
   pippa.walking = false;
@@ -416,7 +522,8 @@ function frame(ts) {
       if (h.exit) return;
       const active = (hover && hover.id === h.id) || forcedHover === h.id;
       drawMarker(ctx, h.x + h.w / 2, Math.max(46, h.y + 8), t, active);
-      if (active) {
+      if (active && h.id === 'cat') drawCatOutline(ctx, t);
+      else if (active) {
         ctx.save();
         ctx.strokeStyle = 'rgba(255,233,168,0.95)'; ctx.lineWidth = 3; ctx.setLineDash([9, 7]);
         ctx.shadowColor = 'rgba(255,205,110,0.9)'; ctx.shadowBlur = 14;

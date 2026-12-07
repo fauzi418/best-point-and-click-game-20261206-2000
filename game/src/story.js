@@ -27,7 +27,7 @@ export const SCENES = {
 export const HOTSPOTS = [
   // ---- Harbour pier ----
   { id: 'mara', scene: 'pier', label: 'Mara the fisher', x: 600, y: 300, w: 90, h: 165, walkX: 560, verb: 'talk' },
-  { id: 'cat', scene: 'pier', label: 'Biscuit the cat', x: 330, y: 398, w: 96, h: 62, walkX: 300, verb: 'talk' },
+  { id: 'cat', scene: 'pier', label: 'Biscuit', x: 330, y: 398, w: 96, h: 62, walkX: 300, verb: 'talk' },
   { id: 'crate', scene: 'pier', label: 'Fish crate', x: 168, y: 392, w: 118, h: 78, walkX: 250, verb: 'take' },
   { id: 'boat', scene: 'pier', label: 'Grandpa\u2019s empty mooring', x: 730, y: 330, w: 210, h: 110, walkX: 720, verb: 'look' },
   { id: 'workshopDoor', scene: 'pier', label: 'Clockmaker\u2019s door', x: 452, y: 238, w: 92, h: 212, walkX: 500, verb: 'use' },
@@ -101,7 +101,7 @@ export function objective(s) {
 const HINTS = [
   ['Mara knows this harbour better than the gulls do. Talk to her.',
    'The fish crate by the bollards still has something in it.',
-   'Take the sardines, then use them on Biscuit the cat. Cats trade fairly: food for whatever they are sitting on.'],
+   'Take the sardines, then use them on Biscuit. Cats trade fairly: food for whatever they are sitting on.'],
   ['Biscuit is guarding something shiny with his whole bottom.',
    'Feed him. Use the sardines on the cat.',
    'Use sardines \u2192 cat, then take the brass key he was sitting on.'],
