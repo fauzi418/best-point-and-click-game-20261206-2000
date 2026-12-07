@@ -8,7 +8,7 @@
 
 A complete point-and-click adventure in one stormy evening. The harbour light is dark, the storm is coming in sideways, and young inventor Pippa's grandfather is still out past the reef. The great lens that could guide him home is locked inside the flooded observatory — behind a hungry cat, a clockmaker's workshop, a rusted sluice crank, and a brass orrery that only answers to the stars.
 
-Explore five hand-painted canvas scenes — the harbour pier at dusk, the clockmaker's workshop with its wall of ticking clocks, the flooded market, the sunken observatory, and the lighthouse top — talking to Mara the fisher and Tam the stall-keeper, trading sardines with Biscuit the cat, combining items, draining a canal, and aligning the Heron constellation before the final choice of how the light should speak.
+Explore five hand-painted canvas scenes — the harbour pier at dusk, the clockmaker's workshop with its wall of ticking clocks, the flooded market, the sunken observatory, and the lighthouse top — talking to Mara the fisher and Tam the stall-keeper, trading sardines with Biscuit, combining items, draining a canal, and aligning the Heron constellation before the final choice of how the light should speak.
 
 ### How to play
 

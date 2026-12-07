@@ -8,10 +8,16 @@
 </head>
 <body>
 <main id="frame">
-  <canvas id="game" width="960" height="540" tabindex="0" role="application" aria-label="Pippa and the Sunken Observatory, a point-and-click adventure"></canvas>
+  <!-- The painted world. All scenes are drawn on this one canvas. -->
+  <canvas id="game" width="960" height="540" tabindex="0" role="application"
+          aria-label="Pippa and the Sunken Observatory, a point-and-click adventure"></canvas>
 
+  <!-- Objective and the four quiet buttons that never leave the screen. -->
   <div id="topbar">
-    <div id="objective"><span id="objLabel">Objective</span><span id="objText"></span></div>
+    <div id="objective">
+      <span id="objLabel">Objective</span>
+      <span id="objText"></span>
+    </div>
     <div id="topButtons">
       <button id="btnJournal" title="Journal (J)">Journal</button>
       <button id="btnHint" title="Hint (H)">Hint</button>
@@ -20,8 +26,11 @@
     </div>
   </div>
 
+  <!-- Floating name tag for whatever the cursor is resting on. -->
   <div id="hoverLabel" hidden></div>
 
+  <!-- Dialogue: a wide transparent panel along the bottom, speaker
+       name above the line, choices stacked underneath when asked. -->
   <section id="dialogue" hidden role="dialog" aria-live="polite" aria-label="Dialogue">
     <div id="speaker"></div>
     <p id="dialogueText"></p>
@@ -29,8 +38,10 @@
     <div id="dialogueHint">click / Space to continue</div>
   </section>
 
+  <!-- Right-click verb menu, positioned by the engine. -->
   <div id="verbMenu" hidden></div>
 
+  <!-- The Heron constellation, touched star by star. -->
   <section id="puzzle" hidden role="dialog" aria-modal="true" aria-label="Constellation puzzle">
     <h2>The Heron</h2>
     <p id="puzzleText">Touch the brass stars in the order the clockmaker wrote: beak first, and the eye watches last.</p>
@@ -39,12 +50,14 @@
     <button id="puzzleClose">Step back</button>
   </section>
 
+  <!-- Journal and menu share this one panel shell. -->
   <section id="panel" hidden role="dialog" aria-modal="true" aria-label="Panel">
     <h2 id="panelTitle"></h2>
     <div id="panelBody"></div>
     <div id="panelButtons"></div>
   </section>
 
+  <!-- Title card over the harbour at dusk. -->
   <section id="title" hidden>
     <div id="titleCard">
       <div class="titleKicker">A point-and-click adventure in one stormy evening</div>
@@ -59,6 +72,7 @@
     </div>
   </section>
 
+  <!-- Ending card: the light is lit, Grandpa is coming home. -->
   <section id="ending" hidden>
     <div id="endingCard">
       <div class="titleKicker">The light is lit</div>
@@ -74,6 +88,7 @@
     </div>
   </section>
 
+  <!-- Verbs on the left, satchel in the middle, selection note right. -->
   <footer id="inventoryBar">
     <div id="verbs" role="group" aria-label="Verbs">
       <button data-verb="look" title="Look at">Look</button>
